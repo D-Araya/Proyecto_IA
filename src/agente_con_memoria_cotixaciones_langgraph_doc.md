@@ -94,4 +94,4 @@ Adaptación completa de tu flujo de **cotizaciones** usando el stack moderno de 
 * **HITL sin bloquear hilos con `input()`:** `HumanInTheLoopMiddleware` detiene la ejecución antes de ejecutar `aplicar_descuento_especial` y guarda el checkpoint en `InMemorySaver`; luego `Command(resume={"decisions": [decision]})` retoma el grafo (`approve`, `edit` o `reject`) en el mismo `thread_id`.
 * **Regla práctica al usar `interrupt` / HITL:** El estado intermedio debe ser serializable y la lógica previa a una pausa no debe tener efectos secundarios duplicables al reanudar el nodo. Para producción, basta cambiar `InMemorySaver()` por un checkpointer persistente (como SQLite o Postgres).
 
-¿Quieres que revisemos ahora el [Bloque 23](https://learning-pro.skillnest.com/mod/page/view.php?id=15707) (`Límites de autonomía y supervisión humana del agente`) o probamos el comportamiento con `edit` y `reject` en tu entorno?
+Pendiente: probar el comportamiento con `edit` y `reject` en este entorno.

@@ -21,3 +21,5 @@ proveedor.txt
 
 # Logs
 *.log
+
+vectorstore/

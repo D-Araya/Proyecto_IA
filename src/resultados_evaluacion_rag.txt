@@ -1,0 +1,8 @@
+Fecha: 2026-12-08
+Configuracion: k=3, chunk_size=200, chunk_overlap=30
+
+P=0.33 | R=1.00 | F1=0.50 | ¿Cuántas veces reintenta el cliente ante un TimeoutError?
+P=0.33 | R=1.00 | F1=0.50 | ¿Qué ocurre con los errores de autenticación?
+P=0.33 | R=1.00 | F1=0.50 | ¿Cómo se calcula el costo de cada llamada?
+P=0.67 | R=1.00 | F1=0.80 | ¿Cómo decide el agente qué herramienta usar y cómo corren las pruebas unitarias?
+P=0.00 | R=n/a | F1=0.00 | ¿Cuál es la política de vacaciones anuales o bonos del equipo?

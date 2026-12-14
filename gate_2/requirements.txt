@@ -1,0 +1,7 @@
+langchain-core>=1.6.0
+langchain-chroma>=1.1.0
+langchain-text-splitters>=1.1.0
+langchain-google-genai>=4.0.0
+langgraph>=1.2.0
+python-dotenv>=1.0.0
+pytest>=9.0.0

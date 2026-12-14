@@ -1,0 +1,11 @@
+venv/
+.venv/
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+indice_gate2/
+indice_gate2_simulado/
+logs/
+*.log
+*.jsonl

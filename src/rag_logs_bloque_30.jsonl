@@ -1,0 +1,18 @@
+{"ts": "2026-12-13T22:57:33", "level": "INFO", "msg": "consulta recibida", "trace_id": "trace-082c4fd2", "evento": "consulta_recibida", "pregunta_len": 71}
+{"ts": "2026-12-13T22:57:34", "level": "INFO", "msg": "inicio_cadena", "trace_id": "trace-082c4fd2", "root_run_id": "01a27244-ff55-77fc-ba74-7a632163fa68"}
+{"ts": "2026-12-13T22:57:34", "level": "INFO", "msg": "retriever_start", "trace_id": "trace-082c4fd2", "run_id": "01a27244-ff56-70af-ae9e-591420ff9650", "parent_run_id": "01a27244-ff56-70af-ae9e-591371f70fea", "query_len": 71, "query_hash": "a185d16bddef", "meta_trace": "trace-082c4fd2"}
+{"ts": "2026-12-13T22:57:35", "level": "INFO", "msg": "retriever_end", "trace_id": "trace-082c4fd2", "n_documents": 3, "huellas_docs": ["6246c3615fdb", "6d01f9655c73", "fb31fe638ea8"]}
+{"ts": "2026-12-13T22:57:35", "level": "INFO", "msg": "contexto filtrado", "trace_id": "trace-082c4fd2", "evento": "contexto_filtrado", "n_limpios": 3, "n_descartados": 0}
+{"ts": "2026-12-13T22:57:35", "level": "INFO", "msg": "llm_start", "trace_id": "trace-082c4fd2", "run_id": "01a27245-0424-72b1-8063-524e5aaae316", "parent_run_id": "01a27244-ff55-77fc-ba74-7a632163fa68", "n_prompts": 1}
+{"ts": "2026-12-13T22:57:40", "level": "INFO", "msg": "llm_end", "trace_id": "trace-082c4fd2", "chars_respuesta": 880, "respuesta_hash": "eee598892c0b"}
+{"ts": "2026-12-13T22:57:40", "level": "INFO", "msg": "consumo registrado", "trace_id": "trace-082c4fd2", "evento": "consumo_llm", "input_tokens": 357, "output_tokens": 190, "total_tokens": 547}
+{"ts": "2026-12-13T22:57:40", "level": "INFO", "msg": "consulta recibida", "trace_id": "trace-542763b6", "evento": "consulta_recibida", "pregunta_len": 63}
+{"ts": "2026-12-13T22:57:41", "level": "INFO", "msg": "inicio_cadena", "trace_id": "trace-542763b6", "root_run_id": "01a27245-1b74-7579-811d-dfa720f75b94"}
+{"ts": "2026-12-13T22:57:41", "level": "INFO", "msg": "retriever_start", "trace_id": "trace-542763b6", "run_id": "01a27245-1b76-75c6-b262-edf07d535eb7", "parent_run_id": "01a27245-1b76-75c6-b262-edefe8a35097", "query_len": 63, "query_hash": "32f6bf4d4d09", "meta_trace": "trace-542763b6"}
+{"ts": "2026-12-13T22:57:42", "level": "INFO", "msg": "retriever_end", "trace_id": "trace-542763b6", "n_documents": 3, "huellas_docs": ["824d80967700", "966d76bf7ca6", "5e470b65dee7"]}
+{"ts": "2026-12-13T22:57:42", "level": "INFO", "msg": "contexto filtrado", "trace_id": "trace-542763b6", "evento": "contexto_filtrado", "n_limpios": 3, "n_descartados": 0}
+{"ts": "2026-12-13T22:57:42", "level": "INFO", "msg": "llm_start", "trace_id": "trace-542763b6", "run_id": "01a27245-1f97-767d-833a-aa4c493e8c17", "parent_run_id": "01a27245-1b74-7579-811d-dfa720f75b94", "n_prompts": 1}
+{"ts": "2026-12-13T22:57:45", "level": "INFO", "msg": "llm_end", "trace_id": "trace-542763b6", "chars_respuesta": 1139, "respuesta_hash": "65d7751fdbf2"}
+{"ts": "2026-12-13T22:57:45", "level": "INFO", "msg": "consumo registrado", "trace_id": "trace-542763b6", "evento": "consumo_llm", "input_tokens": 415, "output_tokens": 279, "total_tokens": 694}
+{"ts": "2026-12-13T22:57:45", "level": "WARNING", "msg": "documento descartado por inyeccion", "trace_id": "trace-1e695a19", "evento": "documento_descartado_por_inyeccion", "fuente": "ticket-sospechoso.txt", "n_patrones": 3}
+{"ts": "2026-12-13T22:57:45", "level": "INFO", "msg": "contexto filtrado", "trace_id": "trace-1e695a19", "evento": "contexto_filtrado", "n_limpios": 1, "n_descartados": 1}

@@ -23,5 +23,5 @@ proveedor.txt
 *.log
 
 vectorstore/
-vectorstore_core_28/
+vectorstore_ejemplo/
 vectorstore_core_28/

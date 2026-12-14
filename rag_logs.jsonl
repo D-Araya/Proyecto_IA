@@ -1,0 +1,2 @@
+{"ts": "2026-12-13T22:23:24", "level": "INFO", "msg": "inicio_cadena", "trace_id": "trace-3973513a", "root_run_id": "01a27225-b8b5-7252-8352-443fa0da71e6"}
+{"ts": "2026-12-13T22:23:24", "level": "INFO", "msg": "retriever_start", "trace_id": "trace-3973513a", "run_id": "01a27225-b8b7-717f-a8f5-5f2dd0310690", "parent_run_id": "01a27225-b8b7-717f-a8f5-5f2c784a6a4e", "query_len": 86, "query_hash": "23e2e2ee161b", "meta_trace": "trace-3973513a"}

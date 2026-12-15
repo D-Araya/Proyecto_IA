@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class ConsultaRequest(BaseModel):
     """Petición de consulta operativa sobre los manuales de Cotizador_Admin."""
 
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     pregunta: str = Field(
         description="Pregunta operativa en lenguaje natural sobre Cotizador_Admin",

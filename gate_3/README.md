@@ -12,22 +12,24 @@ Servicio modular RAG expuesto con **FastAPI** sobre los 7 instructivos operativo
 
 ---
 
-## Estructura actual (hasta Bloque 35 — H1 y H2)
+## Estructura actual (hasta Bloque 36 — H1 y H2)
 
 ```text
 gate_3/
 ├── api/
 │   ├── __init__.py
-│   ├── esquemas.py      # Modelos Pydantic (ConsultaRequest, ConsultaResponse, HealthResponse)
-│   └── main.py          # Endpoints FastAPI: GET /health y POST /consultar
-├── corpus/              # 7 manuales .md de Cotizador_Admin (6 asesor, 1 admin)
-├── docs/                # Ficha de diseño, diagrama de arquitectura y revisión
+│   ├── cliente_externo.py # Casos válidos e inválidos (200, 422, 404, 405) vía httpx (Bloque 36)
+│   ├── errores.py         # Molde único JSON de errores 404/405/422/500 sin PII (Bloque 36)
+│   ├── esquemas.py        # Modelos Pydantic (ConsultaRequest con extra="forbid", ConsultaResponse, HealthResponse)
+│   └── main.py            # Endpoints FastAPI: GET /health y POST /consultar
+├── corpus/                # 7 manuales .md de Cotizador_Admin (6 asesor, 1 admin)
+├── docs/                  # Ficha de diseño, diagrama de arquitectura y revisión
 ├── src/
 │   ├── __init__.py
-│   ├── indexar.py       # Persistencia Chroma en indice/ con metadata nivel_acceso
-│   ├── logs.py          # Logs JSONL en logs/rag.jsonl sin PII + costo/latencia
-│   ├── seguridad.py     # Defensa en 3 capas + RBAC asesor/admin
-│   └── servicio_rag.py  # Orquestación RAG segura
+│   ├── indexar.py         # Persistencia Chroma en indice/ con metadata nivel_acceso
+│   ├── logs.py            # Logs JSONL en logs/rag.jsonl sin PII + costo/latencia
+│   ├── seguridad.py       # Defensa en 3 capas + RBAC asesor/admin
+│   └── servicio_rag.py    # Orquestación RAG segura
 ├── .env.example
 ├── .gitignore
 └── requirements.txt
@@ -35,7 +37,7 @@ gate_3/
 
 ---
 
-## Ejecución local de la API (Bloque 35)
+## Ejecución local de la API (Bloques 35 y 36)
 
 Desde la carpeta `gate_3/` (con el entorno virtual del repo raíz `..\venv\Scripts\Activate.ps1` o un `.venv` propio que tenga `requirements.txt` instalado):
 
@@ -45,12 +47,19 @@ Copy-Item .env.example .env   # y completa tu GEMINI_API_KEY / GOOGLE_API_KEY
 python src/indexar.py
 ```
 
-### 2. Levantar el servidor FastAPI con Uvicorn
+### 2. Levantar el servidor FastAPI con Uvicorn (Terminal 1)
 ```powershell
 uvicorn api.main:app --reload
 ```
 
-### 3. Documentación automática interactiva
+### 3. Ejecutar batería de pruebas HTTP con cliente externo (Terminal 2 — Bloque 36)
+Con el servidor encendido en la Terminal 1, abre otra terminal en `gate_3/` y ejecuta:
+```powershell
+python api/cliente_externo.py
+```
+Valida `11` escenarios contra el servidor vivo: consultas válidas (`200`), control RBAC `asesor`/`admin`, bloqueo de Prompt Injection (`0` tokens), errores de validación (`422` sin exponer datos de entrada), rutas inexistentes (`404`) y métodos no permitidos (`405`) bajo el molde único `{"codigo", "mensaje"}`.
+
+### 4. Documentación automática interactiva
 Con el servidor levantado, abre en tu navegador:
 - Swagger UI (`/docs`): `http://127.0.0.1:8000/docs`
 - ReDoc (`/redoc`): `http://127.0.0.1:8000/redoc`

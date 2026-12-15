@@ -11,6 +11,7 @@ if str(RUTA_GATE_3) not in sys.path:
     sys.path.insert(0, str(RUTA_GATE_3))
 
 try:
+    from .errores import registrar
     from .esquemas import (
         ConsultaRequest,
         ConsultaResponse,
@@ -18,6 +19,7 @@ try:
         TokensUso,
     )
 except ImportError:
+    from errores import registrar
     from esquemas import (
         ConsultaRequest,
         ConsultaResponse,
@@ -37,6 +39,8 @@ app = FastAPI(
     ),
     version="0.1.0",
 )
+
+registrar(app)
 
 
 @app.get(

@@ -1,0 +1,64 @@
+"""Manejadores centralizados y molde único de errores JSON para Cotizador_Admin (Bloque 36)."""
+
+import logging
+
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger("gate3_api")
+
+CODIGOS_HTTP: dict[int, str] = {
+    400: "solicitud_invalida",
+    404: "no_encontrado",
+    405: "metodo_no_permitido",
+}
+
+
+def error(estado: int, codigo: str, mensaje: str, **extra) -> JSONResponse:
+    """Molde único para todas las respuestas de error de la API."""
+    contenido = {"codigo": codigo, "mensaje": mensaje, **extra}
+    return JSONResponse(status_code=estado, content=contenido)
+
+
+async def error_http(request, exc: StarletteHTTPException) -> JSONResponse:
+    """Normaliza HTTPException (404, 405, etc.) al molde único JSON."""
+    codigo = CODIGOS_HTTP.get(exc.status_code, f"http_{exc.status_code}")
+    return error(exc.status_code, codigo, str(exc.detail))
+
+
+async def entrada_invalida(request, exc: RequestValidationError) -> JSONResponse:
+    """Formatea errores 422 de Pydantic sin exponer el valor crudo de entrada (sin PII)."""
+    campos = []
+    for err in exc.errors():
+        partes = [p for p in err["loc"][1:] if isinstance(p, str)]
+        campos.append(
+            {
+                "campo": ".".join(partes) or "cuerpo",
+                "problema": err["msg"],
+            }
+        )
+    return error(
+        422,
+        "entrada_invalida",
+        "La peticion no cumple el formato esperado.",
+        campos=campos,
+    )
+
+
+async def error_interno(request, exc: Exception) -> JSONResponse:
+    """Registra el tipo de error internamente y responde mensaje genérico seguro (500)."""
+    logger.error(
+        "error interno en %s %s: %s",
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
+    return error(500, "error_interno", "Ocurrio un error inesperado.")
+
+
+def registrar(app) -> None:
+    """Registra los manejadores de error unificados en la instancia FastAPI."""
+    app.add_exception_handler(StarletteHTTPException, error_http)
+    app.add_exception_handler(RequestValidationError, entrada_invalida)
+    app.add_exception_handler(Exception, error_interno)

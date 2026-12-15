@@ -57,6 +57,8 @@ Supón que actualizas `langchain-google-genai` o conectas un doble de prueba en 
 
 ## 3. Mapa completo de fronteras en `Cotizador_Admin`
 
+![Diagrama de Contratos Externos HTTP vs Contratos Internos de Integración](diagrama_contratos.png)
+
 Así viaja una petición pasando por **5 puntos de control** (2 externos + 3 internos):
 
 ```text

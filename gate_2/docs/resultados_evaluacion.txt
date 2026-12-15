@@ -1,9 +1,9 @@
-Fecha: 2026-12-14
-Proyecto: Cotizador_Admin (Gate 2) | Modo: simulado | k=4
+Fecha: 2026-12-15
+Proyecto: Cotizador_Admin (Gate 2) | Modo: real | k=4
 
-P=0.25 | R=1.00 | F1=0.40 | ¿Cómo se cotiza un ítem desde el catálogo y qué pasa con el precio de lista? -> ['envio-cotizaciones', 'descuentos-y-margen', 'envio-cotizaciones', 'cotizar-con-catalogo']
-P=0.25 | R=0.50 | F1=0.33 | ¿Cómo se calcula el margen y qué ocurre cuando queda bajo el piso duro? -> ['seguimientos-de-cotizacion', 'cotizar-con-catalogo', 'revisiones-y-ajustes', 'envio-cotizaciones']
-P=0.25 | R=1.00 | F1=0.40 | ¿Quién puede aprobar o rechazar una excepción de margen en PENDING_APPROVAL? -> ['envio-cotizaciones', 'resolver-excepciones-margen', 'cotizar-con-catalogo', 'revisiones-y-ajustes']
-P=0.00 | R=0.00 | F1=0.00 | ¿Qué diferencia hay entre crear una revisión R2 y duplicar como nueva cotización? -> ['envio-cotizaciones', 'cotizar-con-catalogo', 'descuentos-y-margen', 'envio-cotizaciones']
-P=0.00 | R=0.00 | F1=0.00 | ¿Qué documentos genera el Cotizador al registrar la aceptación con orden de compra? -> ['cotizar-con-catalogo', 'descuentos-y-margen', 'envio-cotizaciones', 'envio-cotizaciones']
-P=0.00 | R=n/a | F1=0.00 | ¿Cuál es la política de vacaciones o reembolsos de viáticos del personal? -> ['envio-cotizaciones', 'seguimientos-de-cotizacion', 'descuentos-y-margen', 'envio-cotizaciones']
+P=1.00 | R=1.00 | F1=1.00 | ¿Cómo se cotiza un ítem desde el catálogo y qué pasa con el precio de lista? -> ['cotizar-con-catalogo', 'cotizar-con-catalogo', 'cotizar-con-catalogo', 'cotizar-con-catalogo']
+P=1.00 | R=1.00 | F1=1.00 | ¿Cómo se calcula el margen y qué ocurre cuando queda bajo el piso duro? -> ['descuentos-y-margen', 'descuentos-y-margen', 'envio-cotizaciones', 'envio-cotizaciones']
+P=0.75 | R=1.00 | F1=0.86 | ¿Quién puede aprobar o rechazar una excepción de margen en PENDING_APPROVAL? -> ['resolver-excepciones-margen', 'envio-cotizaciones', 'resolver-excepciones-margen', 'resolver-excepciones-margen']
+P=0.75 | R=1.00 | F1=0.86 | ¿Qué diferencia hay entre crear una revisión R2 y duplicar como nueva cotización? -> ['revisiones-y-ajustes', 'envio-cotizaciones', 'revisiones-y-ajustes', 'revisiones-y-ajustes']
+P=0.75 | R=1.00 | F1=0.86 | ¿Qué documentos genera el Cotizador al registrar la aceptación con orden de compra? -> ['aceptacion-y-documentos-derivados', 'aceptacion-y-documentos-derivados', 'aceptacion-y-documentos-derivados', 'envio-cotizaciones']
+P=0.00 | R=n/a | F1=0.00 | ¿Cuál es la política de vacaciones o reembolsos de viáticos del personal? -> ['revisiones-y-ajustes', 'envio-cotizaciones', 'aceptacion-y-documentos-derivados', 'envio-cotizaciones']

@@ -10,6 +10,7 @@ if str(RUTA_GATE_3) not in sys.path:
     sys.path.insert(0, str(RUTA_GATE_3))
 
 try:
+    from .contratos import ResultadoRAGContrato, exigir
     from .errores import registrar
     from .esquemas import (
         ConsultaRequest,
@@ -18,6 +19,7 @@ try:
         TokensUso,
     )
 except ImportError:
+    from contratos import ResultadoRAGContrato, exigir
     from errores import registrar
     from esquemas import (
         ConsultaRequest,
@@ -75,7 +77,8 @@ def consultar(datos: ConsultaRequest) -> ConsultaResponse:
         rol=datos.rol,
         simulado=modo_simulado(),
     )
-    tokens = resultado.get("tokens") or {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+    exigir(ResultadoRAGContrato, resultado, "servicio_rag.responder_consulta")
+    tokens = resultado["tokens"]
     return ConsultaResponse(
         trace_id=resultado["trace_id"],
         bloqueado=resultado["bloqueado"],

@@ -32,13 +32,15 @@ Navegador / Cliente (:8080) ──▶ [interfaz] ──POST http://api:8000/cons
 - [Ficha de Diseño Funcional](docs/ficha_diseno_funcional.md) (problema, requerimientos RF/RNF, criterios de aceptación `CA-01`..`CA-10` e hitos `H1`..`H4`)
 - [Diagrama de Arquitectura](docs/diagrama_arquitectura.png)
 - [Revisión del Alcance](docs/revision_alcance.md)
+- [Contratos Externos vs. Contratos de Integración](docs/contratos_de_integracion.md) (explicación profunda de `esquemas.py` vs. `contratos.py` y manejo HTTP `502`)
 
 ### Árbol de archivos
 ```text
 gate_3/
 ├── api/                         # Capa HTTP FastAPI (servicio api)
 │   ├── cliente_externo.py       # Batería automatizada de 11 casos HTTP (httpx)
-│   ├── errores.py               # Manejadores globales 404 / 405 / 422 / 500 sin PII
+│   ├── contratos.py             # Contratos Pydantic y exigir() entre etapas (ContratoIncumplido)
+│   ├── errores.py               # Manejadores globales 404 / 405 / 422 / 500 / 502 sin PII
 │   ├── esquemas.py              # Esquemas Pydantic (ConsultaRequest, ConsultaResponse, HealthResponse)
 │   └── main.py                  # Endpoints GET /health y POST /consultar
 ├── interfaz/                    # Microservicio web independiente (servicio interfaz)
@@ -54,6 +56,7 @@ gate_3/
 │   └── servicio_rag.py          # Orquestación completa del pipeline RAG
 ├── corpus/                      # 7 manuales .md de Cotizador_Admin (6 asesor, 1 admin)
 ├── docs/                        # Ficha, diagrama, revisión de alcance y evidencias
+├── tests/                       # Pruebas parciales desacopladas sin red ni tokens (pytest)
 ├── .dockerignore                # Excluye .env, .git, .venv, indice/, logs/, docs/ y scripts de prueba
 ├── .env.example                 # Plantilla de variables de entorno (sin llaves reales)
 ├── .gitignore
@@ -126,7 +129,13 @@ docker compose down
   - ReDoc: `http://127.0.0.1:8000/redoc`
   - Esquema OpenAPI: `http://127.0.0.1:8000/openapi.json`
 
-### B. Batería automatizada completa (11 escenarios)
+### B. Pruebas parciales offline (`pytest`, sin red ni tokens)
+```powershell
+pytest tests/test_parciales.py -v
+```
+Valida de forma aislada los contratos (`exigir`), integridad de los 7 manuales en `corpus/`, seguridad en 3 capas + RBAC, pipeline simulado con `FakeVectorStore` y respuesta HTTP `502` (`contrato_incumplido`).
+
+### C. Batería HTTP automatizada completa (11 escenarios)
 Con los servicios levantados (en Docker Compose o en local), ejecuta desde `gate_3/`:
 
 ```powershell
@@ -138,7 +147,7 @@ Valida `11/11` escenarios contra `http://127.0.0.1:8000`:
 - `S-01`: bloqueo de Prompt Injection directa (`bloqueado: true`, `total_tokens: 0`).
 - `I-01`..`I-06`: entradas inválidas (`422` con `extra="forbid"`), ruta inexistente (`404`) y método no permitido (`405`) bajo el molde único `{"codigo", "mensaje"}`.
 
-### C. Comprobación rápida desde PowerShell
+### D. Comprobación rápida desde PowerShell
 ```powershell
 # 1. Salud de api (sin llave debe mostrar "sin clave"; con .env válido muestra "configurado")
 Invoke-RestMethod -Uri "http://127.0.0.1:8000/health" -Method Get

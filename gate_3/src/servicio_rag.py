@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import sys
 from typing import Any
 
 from dotenv import load_dotenv
@@ -60,6 +61,16 @@ except ImportError:
         validar_pregunta,
         validar_rol,
     )
+
+if str(RUTA_GATE_3) not in sys.path:
+    sys.path.insert(0, str(RUTA_GATE_3))
+
+from api.contratos import (
+    AIMessageContrato,
+    ContratoIncumplido,
+    DocumentoContrato,
+    exigir,
+)
 
 load_dotenv(RUTA_GATE_3 / ".env")
 
@@ -219,6 +230,7 @@ def responder_consulta(
         # 3. Recuperación filtrada por rol
         with medir_etapa(tiempos_ms, "recuperacion"):
             docs_crudos = _recuperar_con_rol(vectorstore, pregunta, rol=rol, k=k)
+            exigir(list[DocumentoContrato], docs_crudos, "retriever.invoke")
             docs_autorizados, docs_restringidos = filtrar_documentos_por_rol(docs_crudos, rol=rol)
 
         registrar_evento(
@@ -271,10 +283,10 @@ def responder_consulta(
 
         with medir_etapa(tiempos_ms, "generacion"):
             respuesta_ai = modelo_activo.invoke(mensajes)
+            exigir(AIMessageContrato, respuesta_ai, "llm.invoke")
 
-        texto_respuesta = normalizar_texto_respuesta(
-            respuesta_ai.content if isinstance(respuesta_ai, AIMessage) else respuesta_ai
-        )
+        contenido_ai = respuesta_ai["content"] if isinstance(respuesta_ai, dict) else respuesta_ai.content
+        texto_respuesta = normalizar_texto_respuesta(contenido_ai)
         if fuentes and not any(f in texto_respuesta for f in fuentes):
             texto_respuesta = f"{texto_respuesta}\n\nFuentes: {', '.join(f'[{f}]' for f in fuentes)}"
 
@@ -309,6 +321,15 @@ def responder_consulta(
             "costo_usd": costo_usd,
             "auditoria": auditoria,
         }
+
+    except ContratoIncumplido as exc:
+        registrar_evento(
+            auditoria,
+            "contrato_incumplido",
+            nivel=logging.ERROR,
+            detalle=str(exc),
+        )
+        raise
 
     except Exception as exc:
         registrar_evento(

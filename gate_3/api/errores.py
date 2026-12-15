@@ -6,6 +6,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+try:
+    from .contratos import ContratoIncumplido
+except ImportError:
+    from contratos import ContratoIncumplido
+
 logger = logging.getLogger("gate3_api")
 
 CODIGOS_HTTP: dict[int, str] = {
@@ -46,6 +51,17 @@ async def entrada_invalida(request, exc: RequestValidationError) -> JSONResponse
     )
 
 
+async def error_contrato(request, exc: ContratoIncumplido) -> JSONResponse:
+    """Devuelve HTTP 502 cuando un componente interno incumple su contrato."""
+    logger.error(
+        "contrato incumplido en %s %s: %s",
+        request.method,
+        request.url.path,
+        str(exc),
+    )
+    return error(502, "contrato_incumplido", "Un componente interno devolvio un formato inesperado.")
+
+
 async def error_interno(request, exc: Exception) -> JSONResponse:
     """Registra el tipo de error internamente y responde mensaje genérico seguro (500)."""
     logger.error(
@@ -61,4 +77,5 @@ def registrar(app) -> None:
     """Registra los manejadores de error unificados en la instancia FastAPI."""
     app.add_exception_handler(StarletteHTTPException, error_http)
     app.add_exception_handler(RequestValidationError, entrada_invalida)
+    app.add_exception_handler(ContratoIncumplido, error_contrato)
     app.add_exception_handler(Exception, error_interno)

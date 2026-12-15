@@ -153,6 +153,28 @@ def evaluar_respuesta(caso: dict[str, Any], resp: httpx.Response) -> list[str]:
     return fallos
 
 
+def resumir_evidencia(resp: httpx.Response) -> str:
+    """Construye una línea breve y autoexplicativa con trace_id, fuentes o código de error."""
+    partes = [f"HTTP {resp.status_code}"]
+    try:
+        data = resp.json()
+    except ValueError:
+        return partes[0]
+
+    if "status" in data:
+        partes.append(f"status={data['status']}")
+    if "trace_id" in data:
+        partes.append(f"trace_id={data['trace_id']}")
+    if data.get("bloqueado") is True:
+        total = (data.get("tokens") or {}).get("total_tokens", 0)
+        partes.append(f"bloqueado=True, total_tokens={total}")
+    elif "fuentes" in data:
+        partes.append(f"fuentes={data['fuentes']}")
+    if "codigo" in data:
+        partes.append(f"codigo={data['codigo']}")
+    return " | ".join(partes)
+
+
 def ejecutar_casos(base_url: str = "http://127.0.0.1:8000") -> tuple[int, int]:
     """Ejecuta todos los casos contra el servidor HTTP activo y devuelve (pasados, total)."""
     pasados = 0
@@ -162,7 +184,7 @@ def ejecutar_casos(base_url: str = "http://127.0.0.1:8000") -> tuple[int, int]:
             resp = cliente.request(caso["metodo"], caso["ruta"], **kwargs)
             fallos = evaluar_respuesta(caso, resp)
             estado = "PASS" if not fallos else "FAIL"
-            detalle = f"HTTP {resp.status_code}" if not fallos else "; ".join(fallos)
+            detalle = resumir_evidencia(resp) if not fallos else "; ".join(fallos)
             print(f"[{estado}] {caso['id']} | {caso['descripcion']} -> {detalle}")
             if not fallos:
                 pasados += 1

@@ -1,0 +1,17 @@
+.git
+.venv
+.venv-viejo
+__pycache__
+*.pyc
+.pytest_cache
+.env
+.env.*
+tests
+docs
+indice
+indice_simulado
+logs
+*.jsonl
+api/cliente_externo.py
+verificar_dockerfile.py
+verificar_imagen.py

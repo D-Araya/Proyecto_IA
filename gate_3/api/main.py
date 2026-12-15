@@ -1,0 +1,83 @@
+"""Punto de entrada FastAPI para Cotizador_Admin (Bloque 35 / Gate 3)."""
+
+import os
+from pathlib import Path
+import sys
+
+from fastapi import FastAPI
+
+RUTA_GATE_3 = Path(__file__).resolve().parent.parent
+if str(RUTA_GATE_3) not in sys.path:
+    sys.path.insert(0, str(RUTA_GATE_3))
+
+try:
+    from .esquemas import (
+        ConsultaRequest,
+        ConsultaResponse,
+        HealthResponse,
+        TokensUso,
+    )
+except ImportError:
+    from esquemas import (
+        ConsultaRequest,
+        ConsultaResponse,
+        HealthResponse,
+        TokensUso,
+    )
+
+from src.indexar import CARPETA_INDICE
+from src.servicio_rag import responder_consulta
+
+app = FastAPI(
+    title="Cotizador_Admin RAG API",
+    description=(
+        "Servicio HTTP para consultar instructivos operativos de Cotizador_Admin "
+        "(M&L Ingeniería Naval SpA) con citas verificables, defensa contra Prompt Injection, "
+        "control de acceso asesor/admin y trazabilidad JSONL sin PII."
+    ),
+    version="0.1.0",
+)
+
+
+@app.get(
+    "/health",
+    response_model=HealthResponse,
+    tags=["sistema"],
+    summary="Verificar estado del servicio",
+)
+def health() -> HealthResponse:
+    """Confirma que la API responde y reporta si el índice Chroma persistido existe."""
+    indice_listo = CARPETA_INDICE.exists() and any(CARPETA_INDICE.iterdir())
+    return HealthResponse(
+        status="ok",
+        servicio="Cotizador_Admin RAG API",
+        version=app.version,
+        indice_listo=indice_listo,
+    )
+
+
+@app.post(
+    "/consultar",
+    response_model=ConsultaResponse,
+    tags=["consultas"],
+    summary="Consultar instructivos de Cotizador_Admin",
+)
+def consultar(datos: ConsultaRequest) -> ConsultaResponse:
+    """Ejecuta el pipeline RAG seguro según el rol solicitado y retorna citas y métricas."""
+    modo_simulado = os.getenv("RAG_SIMULADO", "false").strip().lower() == "true"
+    resultado = responder_consulta(
+        pregunta=datos.pregunta,
+        rol=datos.rol,
+        simulado=modo_simulado,
+    )
+    tokens = resultado.get("tokens") or {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+    return ConsultaResponse(
+        trace_id=resultado["trace_id"],
+        bloqueado=resultado["bloqueado"],
+        respuesta=resultado["respuesta"],
+        fuentes=resultado["fuentes"],
+        tiempos_ms=resultado["tiempos_ms"],
+        tiempo_total_ms=resultado["tiempo_total_ms"],
+        tokens=TokensUso(**tokens),
+        costo_usd=resultado["costo_usd"],
+    )

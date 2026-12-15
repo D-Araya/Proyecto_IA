@@ -1,0 +1,354 @@
+"""Servicio RAG modular de Cotizador_Admin para Gate 3."""
+
+import json
+import logging
+import os
+from typing import Any
+
+from dotenv import load_dotenv
+from langchain_core.documents import Document
+from langchain_core.messages import AIMessage
+from langchain_google_genai import ChatGoogleGenerativeAI
+
+try:
+    from .indexar import (
+        CARPETA_INDICE,
+        CARPETA_INDICE_SIMULADO,
+        RUTA_GATE_3,
+        cargar_o_crear_indice,
+        formatear_contexto,
+    )
+    from .logs import (
+        calcular_costo_usd,
+        extraer_uso_tokens,
+        generar_huella,
+        medir_etapa,
+        nuevo_trace_id,
+        registrar_evento,
+        trace_id_var,
+    )
+    from .seguridad import (
+        IntentoDeInyeccionError,
+        construir_mensajes,
+        filtrar_documentos_por_rol,
+        filtrar_documentos_sospechosos,
+        validar_pregunta,
+        validar_rol,
+    )
+except ImportError:
+    from indexar import (
+        CARPETA_INDICE,
+        CARPETA_INDICE_SIMULADO,
+        RUTA_GATE_3,
+        cargar_o_crear_indice,
+        formatear_contexto,
+    )
+    from logs import (
+        calcular_costo_usd,
+        extraer_uso_tokens,
+        generar_huella,
+        medir_etapa,
+        nuevo_trace_id,
+        registrar_evento,
+        trace_id_var,
+    )
+    from seguridad import (
+        IntentoDeInyeccionError,
+        construir_mensajes,
+        filtrar_documentos_por_rol,
+        filtrar_documentos_sospechosos,
+        validar_pregunta,
+        validar_rol,
+    )
+
+load_dotenv(RUTA_GATE_3 / ".env")
+
+RESPUESTA_SIN_CONTEXTO = (
+    "No tengo informacion suficiente y verificada en los documentos autorizados para responder esto."
+)
+RESPUESTA_BLOQUEADA = (
+    "Consulta bloqueada por seguridad: se detecto un posible intento de inyeccion de prompt."
+)
+
+
+def normalizar_texto_respuesta(contenido: Any) -> str:
+    """Extrae texto plano desde str o bloques estructurados devueltos por el modelo."""
+    if isinstance(contenido, str):
+        return contenido.strip()
+    if isinstance(contenido, list):
+        partes = []
+        for bloque in contenido:
+            if isinstance(bloque, dict) and bloque.get("type") == "text":
+                partes.append(bloque.get("text", ""))
+            elif isinstance(bloque, str):
+                partes.append(bloque)
+        return "\n".join(p for p in partes if p).strip()
+    return str(contenido).strip()
+
+
+class ModeloSimuladoCitador:
+    """Modelo local determinista para pruebas/demo sin clave de API ni gasto de tokens."""
+
+    def invoke(self, mensajes: list) -> AIMessage:
+        contenido_usuario = mensajes[-1].content if mensajes else ""
+        fuentes = []
+        for linea in contenido_usuario.splitlines():
+            if linea.startswith("[") and "(Fuente: " in linea:
+                parte = linea.split("(Fuente: ", 1)[1].split(" |", 1)[0].strip()
+                if parte and parte not in fuentes:
+                    fuentes.append(parte)
+
+        fuente_principal = fuentes[0] if fuentes else "corpus"
+        extracto = ""
+        for linea in contenido_usuario.splitlines():
+            if (
+                linea.strip()
+                and not linea.startswith("[")
+                and not linea.startswith("<")
+                and not linea.startswith("Pregunta:")
+                and not linea.startswith("Responde")
+                and not linea.startswith("Todo lo")
+                and not linea.startswith("Incluso")
+            ):
+                extracto = linea.strip()
+                break
+
+        texto = (
+            f"De acuerdo con [{fuente_principal}]: {extracto[:220]} "
+            f"(Fuentes: {', '.join(f'[{f}]' for f in fuentes)})."
+        )
+        return AIMessage(
+            content=texto,
+            usage_metadata={
+                "input_tokens": max(len(contenido_usuario) // 4, 1),
+                "output_tokens": max(len(texto) // 4, 1),
+                "total_tokens": max(len(contenido_usuario) // 4, 1) + max(len(texto) // 4, 1),
+            },
+        )
+
+
+def obtener_modelo(simulado: bool = False):
+    """Instancia ChatGoogleGenerativeAI real o el modelo simulado local."""
+    if simulado:
+        return ModeloSimuladoCitador()
+    nombre_modelo = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+    return ChatGoogleGenerativeAI(
+        model=nombre_modelo,
+        temperature=0,
+        timeout=30,
+        max_retries=0,
+    )
+
+
+def _recuperar_con_rol(vectorstore, pregunta: str, rol: str, k: int) -> list[Document]:
+    """Recupera chunks aplicando filtro de nivel_acceso cuando Chroma lo soporta."""
+    nivel = validar_rol(rol)
+    if hasattr(vectorstore, "similarity_search"):
+        try:
+            return vectorstore.similarity_search(
+                pregunta,
+                k=k,
+                filter={"nivel_acceso": {"$lte": nivel}},
+            )
+        except TypeError:
+            return vectorstore.similarity_search(pregunta, k=k)
+    retriever = vectorstore.as_retriever(search_kwargs={"k": k})
+    return retriever.invoke(pregunta)
+
+
+def responder_consulta(
+    pregunta: str,
+    vectorstore=None,
+    modelo=None,
+    rol: str = "asesor",
+    k: int = 4,
+    simulado: bool = False,
+    estado_indice: str = "indice_externo",
+) -> dict[str, Any]:
+    """Ejecuta el pipeline RAG completo de forma segura y retorna respuesta + auditoría."""
+    trace_id = nuevo_trace_id()
+    token = trace_id_var.set(trace_id)
+    auditoria: list[dict] = []
+    tiempos_ms: dict[str, float] = {}
+
+    try:
+        nivel_rol = validar_rol(rol)
+        registrar_evento(
+            auditoria,
+            "consulta_recibida",
+            pregunta_len=len(pregunta or ""),
+            pregunta_hash=generar_huella(pregunta or ""),
+            rol=rol.strip().lower(),
+            nivel_acceso=nivel_rol,
+            simulado=simulado,
+        )
+
+        # 1. Capa 3 directa: validar la pregunta del usuario
+        try:
+            validar_pregunta(pregunta)
+        except IntentoDeInyeccionError as err:
+            registrar_evento(
+                auditoria,
+                "inyeccion_directa_bloqueada",
+                nivel=logging.WARNING,
+                pregunta_hash=generar_huella(pregunta or ""),
+                motivo=str(err),
+            )
+            return {
+                "trace_id": trace_id,
+                "bloqueado": True,
+                "respuesta": RESPUESTA_BLOQUEADA,
+                "fuentes": [],
+                "tiempos_ms": tiempos_ms,
+                "tiempo_total_ms": round(sum(tiempos_ms.values()), 2),
+                "tokens": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+                "costo_usd": 0.0,
+                "auditoria": auditoria,
+            }
+
+        # 2. Cargar índice persistido si no se inyectó uno
+        if vectorstore is None:
+            with medir_etapa(tiempos_ms, "carga_indice"):
+                ruta_db = CARPETA_INDICE_SIMULADO if simulado else CARPETA_INDICE
+                vectorstore, estado_indice = cargar_o_crear_indice(
+                    persist_directory=ruta_db,
+                    simulado=simulado,
+                )
+        registrar_evento(auditoria, estado_indice)
+
+        # 3. Recuperación filtrada por rol
+        with medir_etapa(tiempos_ms, "recuperacion"):
+            docs_crudos = _recuperar_con_rol(vectorstore, pregunta, rol=rol, k=k)
+            docs_autorizados, docs_restringidos = filtrar_documentos_por_rol(docs_crudos, rol=rol)
+
+        registrar_evento(
+            auditoria,
+            "documentos_recuperados",
+            n_recuperados=len(docs_crudos),
+            n_autorizados=len(docs_autorizados),
+            n_restringidos=len(docs_restringidos),
+            huellas_docs=[generar_huella(d.page_content) for d in docs_autorizados],
+        )
+
+        # 4. Capa 3 indirecta: filtrar documentos sospechosos en page_content
+        with medir_etapa(tiempos_ms, "filtrado_seguridad"):
+            limpios, descartados = filtrar_documentos_sospechosos(docs_autorizados)
+            for doc_desc, patrones in descartados:
+                registrar_evento(
+                    auditoria,
+                    "documento_descartado_inyeccion",
+                    nivel=logging.WARNING,
+                    fuente=doc_desc.metadata.get("fuente", "desconocida"),
+                    n_patrones=len(patrones),
+                    doc_hash=generar_huella(doc_desc.page_content),
+                )
+
+        # 5. Corte seguro si no queda contexto confiable
+        if not limpios:
+            registrar_evento(
+                auditoria,
+                "sin_contexto_confiable",
+                nivel=logging.WARNING,
+                n_autorizados=len(docs_autorizados),
+                n_descartados=len(descartados),
+            )
+            return {
+                "trace_id": trace_id,
+                "bloqueado": False,
+                "respuesta": RESPUESTA_SIN_CONTEXTO,
+                "fuentes": [],
+                "tiempos_ms": tiempos_ms,
+                "tiempo_total_ms": round(sum(tiempos_ms.values()), 2),
+                "tokens": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+                "costo_usd": 0.0,
+                "auditoria": auditoria,
+            }
+
+        # 6. Capas 1 y 2 + Generación con cita explícita
+        contexto, fuentes = formatear_contexto(limpios)
+        mensajes = construir_mensajes(pregunta=pregunta, contexto=contexto)
+        modelo_activo = modelo or obtener_modelo(simulado=simulado)
+
+        with medir_etapa(tiempos_ms, "generacion"):
+            respuesta_ai = modelo_activo.invoke(mensajes)
+
+        texto_respuesta = normalizar_texto_respuesta(
+            respuesta_ai.content if isinstance(respuesta_ai, AIMessage) else respuesta_ai
+        )
+        if fuentes and not any(f in texto_respuesta for f in fuentes):
+            texto_respuesta = f"{texto_respuesta}\n\nFuentes: {', '.join(f'[{f}]' for f in fuentes)}"
+
+        tokens = (
+            extraer_uso_tokens(respuesta_ai)
+            if isinstance(respuesta_ai, AIMessage)
+            else {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+        )
+        costo_usd = calcular_costo_usd(tokens["input_tokens"], tokens["output_tokens"])
+        tiempo_total_ms = round(sum(tiempos_ms.values()), 2)
+
+        registrar_evento(
+            auditoria,
+            "consumo_llm",
+            input_tokens=tokens["input_tokens"],
+            output_tokens=tokens["output_tokens"],
+            total_tokens=tokens["total_tokens"],
+            costo_usd=costo_usd,
+            tiempo_total_ms=tiempo_total_ms,
+            chars_respuesta=len(texto_respuesta),
+            respuesta_hash=generar_huella(texto_respuesta),
+        )
+
+        return {
+            "trace_id": trace_id,
+            "bloqueado": False,
+            "respuesta": texto_respuesta,
+            "fuentes": fuentes,
+            "tiempos_ms": tiempos_ms,
+            "tiempo_total_ms": tiempo_total_ms,
+            "tokens": tokens,
+            "costo_usd": costo_usd,
+            "auditoria": auditoria,
+        }
+
+    except Exception as exc:
+        registrar_evento(
+            auditoria,
+            "error_pipeline",
+            nivel=logging.ERROR,
+            tipo_error=type(exc).__name__,
+        )
+        return {
+            "trace_id": trace_id,
+            "bloqueado": False,
+            "error": type(exc).__name__,
+            "respuesta": "Ocurrio un error controlado al procesar la consulta.",
+            "fuentes": [],
+            "tiempos_ms": tiempos_ms,
+            "tiempo_total_ms": round(sum(tiempos_ms.values()), 2),
+            "tokens": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+            "costo_usd": 0.0,
+            "auditoria": auditoria,
+        }
+    finally:
+        trace_id_var.reset(token)
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Servicio RAG modular Cotizador_Admin (Gate 3).")
+    parser.add_argument(
+        "--pregunta",
+        default="Como se calcula el margen de una cotizacion y que pasa bajo el piso duro?",
+    )
+    parser.add_argument("--rol", default="asesor", choices=["asesor", "admin"])
+    parser.add_argument("--simulado", action="store_true", help="Ejecuta sin consumir API.")
+    args = parser.parse_args()
+
+    resultado = responder_consulta(
+        pregunta=args.pregunta,
+        rol=args.rol,
+        simulado=args.simulado,
+    )
+    print("\n--- RESULTADO DEL SERVICIO RAG ---")
+    print(json.dumps(resultado, ensure_ascii=False, indent=2))

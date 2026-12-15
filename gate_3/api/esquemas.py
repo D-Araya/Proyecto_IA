@@ -51,3 +51,5 @@ class HealthResponse(BaseModel):
     servicio: str
     version: str
     indice_listo: bool
+    entorno: str
+    modelo: str

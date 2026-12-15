@@ -1,6 +1,5 @@
 """Punto de entrada FastAPI para Cotizador_Admin (Bloque 35 / Gate 3)."""
 
-import os
 from pathlib import Path
 import sys
 
@@ -27,6 +26,7 @@ except ImportError:
         TokensUso,
     )
 
+from src.config import entorno, estado_modelo, modo_simulado
 from src.indexar import CARPETA_INDICE
 from src.servicio_rag import responder_consulta
 
@@ -50,13 +50,15 @@ registrar(app)
     summary="Verificar estado del servicio",
 )
 def health() -> HealthResponse:
-    """Confirma que la API responde y reporta si el índice Chroma persistido existe."""
+    """Confirma que la API responde y reporta estado del índice y configuración sin secretos."""
     indice_listo = CARPETA_INDICE.exists() and any(CARPETA_INDICE.iterdir())
     return HealthResponse(
         status="ok",
         servicio="Cotizador_Admin RAG API",
         version=app.version,
         indice_listo=indice_listo,
+        entorno=entorno(),
+        modelo=estado_modelo(),
     )
 
 
@@ -68,11 +70,10 @@ def health() -> HealthResponse:
 )
 def consultar(datos: ConsultaRequest) -> ConsultaResponse:
     """Ejecuta el pipeline RAG seguro según el rol solicitado y retorna citas y métricas."""
-    modo_simulado = os.getenv("RAG_SIMULADO", "false").strip().lower() == "true"
     resultado = responder_consulta(
         pregunta=datos.pregunta,
         rol=datos.rol,
-        simulado=modo_simulado,
+        simulado=modo_simulado(),
     )
     tokens = resultado.get("tokens") or {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
     return ConsultaResponse(

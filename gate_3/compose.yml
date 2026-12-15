@@ -1,0 +1,28 @@
+name: cotizador-admin
+
+services:
+  api:
+    build: .
+    image: cotizador-admin/api:0.2
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      ENTORNO: ${ENTORNO:-desarrollo}
+      RAG_SIMULADO: ${RAG_SIMULADO:-false}
+    volumes:
+      - ./indice:/app/indice
+      - ./logs:/app/logs
+    ports:
+      - "8000:8000"
+
+  interfaz:
+    build: ./interfaz
+    image: cotizador-admin/interfaz:0.1
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8080:8000"
+    depends_on:
+      api:
+        condition: service_healthy

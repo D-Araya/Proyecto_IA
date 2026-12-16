@@ -61,7 +61,10 @@ gate_3/
 ├── .env.example                 # Plantilla de variables de entorno (sin llaves reales)
 ├── .gitignore
 ├── compose.yml                  # Orquesta api (8000) + interfaz (8080)
+├── diagnostico.py               # Diagnóstico etapa por etapa de la cadena RAG (--simulado / --real)
 ├── Dockerfile                   # Imagen api: python:3.13-slim, usuario app (uid 10001), HEALTHCHECK /health
+├── ejecutar_escenarios.py       # Ejecutor E2E contra interfaz (:8080) o api (:8000) con --dos-veces
+├── escenarios.py                # 13 escenarios E2E de Cotizador_Admin en 7 categorías (incluye RBAC e inyección)
 ├── requirements.txt             # Dependencias de ejecución con versiones fijas
 ├── requirements-dev.txt         # -r requirements.txt + httpx y pytest para pruebas
 ├── verificar_dockerfile.py      # Validador estático de reglas DF-1..DF-7
@@ -147,7 +150,23 @@ Valida `11/11` escenarios contra `http://127.0.0.1:8000`:
 - `S-01`: bloqueo de Prompt Injection directa (`bloqueado: true`, `total_tokens: 0`).
 - `I-01`..`I-06`: entradas inválidas (`422` con `extra="forbid"`), ruta inexistente (`404`) y método no permitido (`405`) bajo el molde único `{"codigo", "mensaje"}`.
 
-### D. Comprobación rápida desde PowerShell
+### D. Batería End-to-End de punta a punta (`escenarios.py`, Bloque 40)
+Con ambos contenedores saludables en Docker Compose, ejecuta los **13 escenarios** en 7 categorías (`frecuente`, `variante`, `compuesta`, `fuera de alcance`, `sin mezcla`, `error esperado` y `control`) pasando por la interfaz web (`:8080`) o directo a la API (`:8000`):
+
+```powershell
+# Recorrido completo: cliente -> interfaz (:8080) -> api (:8000) -> RAG + Gemini
+python ejecutar_escenarios.py
+
+# Comparativa directa contra api (:8000) o doble corrida de estabilidad
+python ejecutar_escenarios.py --destino api
+python ejecutar_escenarios.py --dos-veces
+
+# Diagnóstico etapa por etapa sin servidor HTTP (simulado por defecto, o --real con Gemini)
+python diagnostico.py "¿Cómo se calcula el margen?"
+python diagnostico.py --real "¿Quién puede resolver una excepción de margen en PENDING_APPROVAL?" --rol admin
+```
+
+### E. Comprobación rápida desde PowerShell
 ```powershell
 # 1. Salud de api (sin llave debe mostrar "sin clave"; con .env válido muestra "configurado")
 Invoke-RestMethod -Uri "http://127.0.0.1:8000/health" -Method Get
@@ -213,3 +232,8 @@ python verificar_imagen.py cotizador-admin:0.1 --con-env   # opcional: 11/11 mon
 
 ### Batería HTTP externa (`python api/cliente_externo.py`)
 `11/11 casos aprobados` (`V-01`..`V-04`, `S-01` con `bloqueado=True, total_tokens=0`, e `I-01`..`I-06` con HTTP `422`, `404` y `405`).
+
+### Ejecución End-to-End con datos reales (`python ejecutar_escenarios.py`, Bloque 40)
+- `python ejecutar_escenarios.py` (`interfaz :8080` -> `api :8000`): **`13 de 13 escenarios cumplidos`** (`E-01`..`E-13` sobre Chroma + Gemini reales).
+- `python ejecutar_escenarios.py --destino api` (`api :8000`): **`13 de 13 escenarios cumplidos`**.
+- `python diagnostico.py --real --rol admin "¿Quién puede resolver una excepción de margen en PENDING_APPROVAL?"`: todas las etapas `ok` y contratos `DocumentoContrato` / `AIMessageContrato` validados.

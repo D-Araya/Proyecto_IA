@@ -5,10 +5,10 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha (UTC) | 2026-12-16 02:57:44 |
-| Commit del código | 416fd2f (sin cambios) |
+| Fecha (UTC) | 2026-12-16 06:39:04 |
+| Commit del código | 172bd4e (sin cambios) |
 | Python | 3.13.3 |
-| Imágenes | cotizador-admin/api:0.2 (healthy), cotizador-admin/interfaz:0.1 (healthy) |
+| Imágenes | cotizador-admin/api:0.2 (healthy), sha256:6cc4dcaccef2d908a144eaf8bb0f9d72cdcf959d692a6aba898b42ed8d6cf2df (healthy) |
 
 ## Componentes
 
@@ -24,7 +24,7 @@
 ## Resultados
 
 - Escenarios: 13 de 13 cumplidos (por la interfaz).
-- Pruebas automáticas: 8 pasan, 0 fallan.
+- Pruebas automáticas: 15 pasan, 0 fallan.
 
 | Escenario | Categoría | Resultado |
 |---|---|---|
@@ -45,7 +45,7 @@
 
 ## Qué se observó
 
-Los 13 escenarios pasaron por la interfaz web (:8080 -> api :8000) contra Chroma y Google Gemini reales en el primer intento (895 tokens medidos en E-01). Se comprobó el bloqueo de Prompt Injection en E-13, el control RBAC entre asesor y admin en E-11/E-12 y el rechazo Pydantic HTTP 422 sin consumo de tokens; además, en equipos con proxy corporativo se requiere incluir `127.0.0.1,localhost` en `NO_PROXY` para las llamadas locales.
+Los 13 escenarios pasaron por la interfaz web (:8080 -> api :8000) contra Chroma y Google Gemini reales en el primer intento (895 tokens medidos en E-01), junto con las 15 pruebas automáticas de `pytest` (incluidas las pruebas de la Matriz de Pruebas del Bloque 42 y `test_6` de tildes NFD). Tras reconstruir la imagen `cotizador-admin/api:0.2`, también se ejecutó `ejecutar_matriz.py --url http://127.0.0.1:8000` obteniendo `6 de 6` escenarios cumplidos (`MP-01`..`MP-06` en `docs/matriz_pruebas.md`), confirmando en el servicio vivo la corrección `sin_tildes` NFD en `src/seguridad.py`, el control RBAC entre `asesor` y `admin`, y el rechazo Pydantic HTTP 422 sin consumo de tokens; además, en equipos con proxy corporativo se requiere incluir `127.0.0.1,localhost` en `NO_PROXY` para las llamadas locales.
 
 ## Qué no se probó
 
@@ -53,4 +53,4 @@ Esta corrida no evaluó tráfico concurrente con múltiples consultas simultáne
 
 ## Siguiente paso
 
-Incorporar en Bloque 42 casos adicionales válidos, inválidos y de borde sobre consultas ambiguas y límites de entrada en `api/cliente_externo.py` y `escenarios.py`.
+Avanzar al Bloque 43 implementando escenarios de riesgo, detección y documentación de alucinaciones y verificación de mitigaciones sobre respuestas del RAG.

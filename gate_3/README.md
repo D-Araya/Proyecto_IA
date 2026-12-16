@@ -47,7 +47,7 @@ Variables de entorno leídas por `src/config.py` y `src/servicio_rag.py` (defini
 
 ## Cómo arrancar
 
-### Con Docker Compose (recomendado)
+**Con Docker Compose (recomendado)**
 
 Desde la raíz de `gate_3`:
 
@@ -63,7 +63,7 @@ Direcciones disponibles al arrancar:
 
 El archivo `compose.yml` levanta primero `api` en `http://127.0.0.1:8000` montando las carpetas de índice y logs como volúmenes; cuando su `HEALTHCHECK` (`GET /health`) responde `200 OK`, levanta `interfaz` en `http://127.0.0.1:8080`.
 
-### En local sin Docker
+**En local sin Docker**
 
 Con el entorno virtual activo y `.env` configurado (o con `RAG_SIMULADO` en `true` en la terminal para modo simulado):
 

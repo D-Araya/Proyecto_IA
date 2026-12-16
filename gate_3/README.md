@@ -33,6 +33,7 @@ Navegador / Cliente (:8080) ──▶ [interfaz] ──POST http://api:8000/cons
 - [Diagrama de Arquitectura](docs/diagrama_arquitectura.png)
 - [Revisión del Alcance](docs/revision_alcance.md)
 - [Contratos Externos vs. Contratos de Integración](docs/contratos_de_integracion.md) (explicación profunda de `esquemas.py` vs. `contratos.py` y manejo HTTP `502`)
+- [Registro de Ejecución Completa](docs/registro_ejecucion.md) (evidencia automatizada + observaciones verificables por `verificar_registro.py`)
 
 ### Árbol de archivos
 ```text
@@ -55,20 +56,23 @@ gate_3/
 │   ├── seguridad.py             # Defensa en 3 capas + filtrado RBAC asesor/admin
 │   └── servicio_rag.py          # Orquestación completa del pipeline RAG
 ├── corpus/                      # 7 manuales .md de Cotizador_Admin (6 asesor, 1 admin)
-├── docs/                        # Ficha, diagrama, revisión de alcance y evidencias
-├── tests/                       # Pruebas parciales desacopladas sin red ni tokens (pytest)
+├── docs/                        # Ficha, diagrama, registro de ejecución y evidencias
+├── tests/                       # Pruebas unitarias offline sin red ni tokens (pytest)
 ├── .dockerignore                # Excluye .env, .git, .venv, indice/, logs/, docs/ y scripts de prueba
 ├── .env.example                 # Plantilla de variables de entorno (sin llaves reales)
 ├── .gitignore
+├── buscar_secretos.py           # Patrones y escaneo preventivo contra fuga de claves (Bloque 41)
 ├── compose.yml                  # Orquesta api (8000) + interfaz (8080)
 ├── diagnostico.py               # Diagnóstico etapa por etapa de la cadena RAG (--simulado / --real)
 ├── Dockerfile                   # Imagen api: python:3.13-slim, usuario app (uid 10001), HEALTHCHECK /health
 ├── ejecutar_escenarios.py       # Ejecutor E2E contra interfaz (:8080) o api (:8000) con --dos-veces
 ├── escenarios.py                # 13 escenarios E2E de Cotizador_Admin en 7 categorías (incluye RBAC e inyección)
+├── registrar_ejecucion.py       # Generador automático de docs/registro_ejecucion.md (Bloque 41)
 ├── requirements.txt             # Dependencias de ejecución con versiones fijas
 ├── requirements-dev.txt         # -r requirements.txt + httpx y pytest para pruebas
 ├── verificar_dockerfile.py      # Validador estático de reglas DF-1..DF-7
-└── verificar_imagen.py          # Validador del contenedor vivo IMG-1..IMG-6
+├── verificar_imagen.py          # Validador del contenedor vivo IMG-1..IMG-6
+└── verificar_registro.py        # Verificador REG-1..REG-6 de docs/registro_ejecucion.md (Bloque 41)
 ```
 
 ---
@@ -237,3 +241,11 @@ python verificar_imagen.py cotizador-admin:0.1 --con-env   # opcional: 11/11 mon
 - `python ejecutar_escenarios.py` (`interfaz :8080` -> `api :8000`): **`13 de 13 escenarios cumplidos`** (`E-01`..`E-13` sobre Chroma + Gemini reales).
 - `python ejecutar_escenarios.py --destino api` (`api :8000`): **`13 de 13 escenarios cumplidos`**.
 - `python diagnostico.py --real --rol admin "¿Quién puede resolver una excepción de margen en PENDING_APPROVAL?"`: todas las etapas `ok` y contratos `DocumentoContrato` / `AIMessageContrato` validados.
+
+### Registro verificable de ejecución completa (Bloque 41)
+```powershell
+python registrar_ejecucion.py   # Genera o actualiza la zona automática de docs/registro_ejecucion.md
+python buscar_secretos.py       # Verifica que no haya claves ni asignaciones sensibles en gate_3/
+python verificar_registro.py    # Valida integridad REG-1..REG-6 (6/6 comprobaciones cumplidas)
+```
+Ver evidencia generada y observaciones manuales en [docs/registro_ejecucion.md](docs/registro_ejecucion.md).

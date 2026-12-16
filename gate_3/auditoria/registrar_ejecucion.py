@@ -18,13 +18,13 @@ from pathlib import Path
 
 import httpx
 
-RAIZ_GATE_3 = Path(__file__).resolve().parent
+RAIZ_GATE_3 = Path(__file__).resolve().parents[1]
 if str(RAIZ_GATE_3) not in sys.path:
     sys.path.insert(0, str(RAIZ_GATE_3))
 
-from buscar_secretos import ASIGNACION, CLAVE_GOOGLE
-from escenarios import ESCENARIOS
-import ejecutar_escenarios as ee
+from auditoria.buscar_secretos import ASIGNACION, CLAVE_GOOGLE
+from evaluacion import ejecutar_escenarios as ee
+from evaluacion.escenarios import ESCENARIOS
 
 REGISTRO = RAIZ_GATE_3 / "docs" / "registro_ejecucion.md"
 REGISTRO_REL = "docs/registro_ejecucion.md"

@@ -17,23 +17,29 @@ from pathlib import Path
 import sys
 import time
 
-RAIZ_GATE_3 = Path(__file__).resolve().parent
+RAIZ_GATE_3 = Path(__file__).resolve().parents[1]
 if str(RAIZ_GATE_3) not in sys.path:
     sys.path.insert(0, str(RAIZ_GATE_3))
 
 CLASIFICACIONES = ("defecto", "expectativa", "limitacion", "entorno")
 
 
-def cargar(nombre: str = "matriz_pruebas"):
+def cargar(nombre: str = "evaluacion.matriz_pruebas"):
     """Importa el modulo que define MATRIZ."""
-    if nombre in sys.modules:
-        return importlib.reload(sys.modules[nombre]).MATRIZ
-    return importlib.import_module(nombre).MATRIZ
+    modulo = nombre
+    if "." not in modulo:
+        try:
+            importlib.import_module(modulo)
+        except ModuleNotFoundError:
+            modulo = f"evaluacion.{modulo}"
+    if modulo in sys.modules:
+        return importlib.reload(sys.modules[modulo]).MATRIZ
+    return importlib.import_module(modulo).MATRIZ
 
 
 def registro_de(nombre: str) -> Path:
     """Devuelve la ruta del registro Markdown dentro de gate_3/docs/."""
-    return RAIZ_GATE_3 / "docs" / f"{nombre}.md"
+    return RAIZ_GATE_3 / "docs" / f"{nombre.split('.')[-1]}.md"
 
 
 def abrir_cliente(url: str | None = None):

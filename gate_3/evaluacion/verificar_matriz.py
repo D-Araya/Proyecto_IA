@@ -10,11 +10,11 @@ import re
 import sys
 import textwrap
 
-RAIZ_GATE_3 = Path(__file__).resolve().parent
+RAIZ_GATE_3 = Path(__file__).resolve().parents[1]
 if str(RAIZ_GATE_3) not in sys.path:
     sys.path.insert(0, str(RAIZ_GATE_3))
 
-from ejecutar_matriz import (
+from evaluacion.ejecutar_matriz import (
     CLASIFICACIONES,
     abrir_cliente,
     cargar,

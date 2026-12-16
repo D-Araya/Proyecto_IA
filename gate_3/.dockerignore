@@ -13,5 +13,7 @@ indice_simulado
 logs
 *.jsonl
 api/cliente_externo.py
-verificar_dockerfile.py
-verificar_imagen.py
+auditoria
+evaluacion
+herramientas
+mitigaciones

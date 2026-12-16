@@ -5,12 +5,17 @@ Uso:
 """
 
 import argparse
+from pathlib import Path
 import sys
 import time
 
+RAIZ_GATE_3 = Path(__file__).resolve().parents[1]
+if str(RAIZ_GATE_3) not in sys.path:
+    sys.path.insert(0, str(RAIZ_GATE_3))
+
 import httpx
 
-from escenarios import ESCENARIOS
+from evaluacion.escenarios import ESCENARIOS
 
 DESTINOS = {
     "interfaz": "http://127.0.0.1:8080",

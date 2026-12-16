@@ -3,14 +3,14 @@
 from pathlib import Path
 import sys
 
-RUTA_GATE_3 = Path(__file__).resolve().parent.parent
+RUTA_GATE_3 = Path(__file__).resolve().parents[2]
 if str(RUTA_GATE_3) not in sys.path:
     sys.path.insert(0, str(RUTA_GATE_3))
 
-import buscar_secretos
-from escenarios import ESCENARIOS
-import registrar_ejecucion as re_doc
-import verificar_registro as vr
+from auditoria import buscar_secretos
+from auditoria import registrar_ejecucion as re_doc
+from auditoria import verificar_registro as vr
+from evaluacion.escenarios import ESCENARIOS
 
 
 def _tabla_escenarios_ejemplo() -> str:

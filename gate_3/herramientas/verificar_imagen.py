@@ -8,9 +8,11 @@ import time
 
 import httpx
 
-from api.cliente_externo import CASOS, evaluar_respuesta, resumir_evidencia
+RUTA_GATE_3 = Path(__file__).resolve().parents[1]
+if str(RUTA_GATE_3) not in sys.path:
+    sys.path.insert(0, str(RUTA_GATE_3))
 
-RUTA_GATE_3 = Path(__file__).resolve().parent
+from api.cliente_externo import CASOS, evaluar_respuesta, resumir_evidencia
 NOMBRE_CONTENEDOR = "verificacion-cotizador-gate3"
 PUERTO_HOST = 8099
 BASE_URL = f"http://127.0.0.1:{PUERTO_HOST}"

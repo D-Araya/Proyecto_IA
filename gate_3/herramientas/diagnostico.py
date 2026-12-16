@@ -16,7 +16,12 @@ Uso:
 """
 
 import argparse
+from pathlib import Path
 import sys
+
+RAIZ_GATE_3 = Path(__file__).resolve().parents[1]
+if str(RAIZ_GATE_3) not in sys.path:
+    sys.path.insert(0, str(RAIZ_GATE_3))
 
 from dotenv import load_dotenv
 
@@ -110,7 +115,7 @@ def diagnosticar(pregunta: str, rol: str = "asesor", simulado: bool = True) -> N
 
 
 def main() -> int:
-    load_dotenv()
+    load_dotenv(RAIZ_GATE_3 / ".env")
     parser = argparse.ArgumentParser(description="Diagnóstico etapa por etapa de Cotizador_Admin.")
     parser.add_argument("pregunta", nargs="*", default=["¿Cómo se calcula el margen de una cotización?"])
     parser.add_argument("--rol", choices=("asesor", "admin"), default="asesor")

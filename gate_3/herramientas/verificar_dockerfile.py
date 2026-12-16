@@ -143,5 +143,9 @@ def ejecutar(ruta: Path) -> bool:
 
 
 if __name__ == "__main__":
-    ruta_arg = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "Dockerfile"
+    ruta_arg = (
+        Path(sys.argv[1])
+        if len(sys.argv) > 1
+        else Path(__file__).resolve().parents[1] / "Dockerfile"
+    )
     sys.exit(0 if ejecutar(ruta_arg) else 1)

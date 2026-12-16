@@ -157,7 +157,7 @@ Si escribieras `DocumentoContrato(**valor)`, tendrías dos limitaciones:
 
 ---
 
-## 6. Por qué los contratos potencian las pruebas parciales (`tests/test_parciales.py`)
+## 6. Por qué los contratos potencian las pruebas parciales (`tests/parciales/test_parciales.py`)
 
 Cuando haces pruebas parciales sin red ni tokens, reemplazas Chroma por `FakeVectorStore` y Gemini por `ModeloSimuladoCitador`. Ahí existe un riesgo clásico:
 

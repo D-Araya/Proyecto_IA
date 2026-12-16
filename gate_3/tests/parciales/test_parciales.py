@@ -8,7 +8,7 @@ from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 import pytest
 
-RUTA_GATE_3 = Path(__file__).resolve().parent.parent
+RUTA_GATE_3 = Path(__file__).resolve().parents[2]
 if str(RUTA_GATE_3) not in sys.path:
     sys.path.insert(0, str(RUTA_GATE_3))
 

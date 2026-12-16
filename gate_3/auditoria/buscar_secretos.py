@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 
-RAIZ_GATE_3 = Path(__file__).resolve().parent
+RAIZ_GATE_3 = Path(__file__).resolve().parents[1]
 
 CLAVE_GOOGLE = re.compile(r"AIza[0-9A-Za-z_-]{20,}")
 ASIGNACION = re.compile(

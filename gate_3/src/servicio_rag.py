@@ -12,6 +12,7 @@ from langchain_core.messages import AIMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 try:
+    from .fundamentacion import problemas_de_respaldo
     from .indexar import (
         CARPETA_INDICE,
         CARPETA_INDICE_SIMULADO,
@@ -29,14 +30,17 @@ try:
         trace_id_var,
     )
     from .seguridad import (
+        PROMPT_SYSTEM,
         IntentoDeInyeccionError,
         construir_mensajes,
         filtrar_documentos_por_rol,
         filtrar_documentos_sospechosos,
+        limpiar_salida,
         validar_pregunta,
         validar_rol,
     )
 except ImportError:
+    from fundamentacion import problemas_de_respaldo
     from indexar import (
         CARPETA_INDICE,
         CARPETA_INDICE_SIMULADO,
@@ -54,10 +58,12 @@ except ImportError:
         trace_id_var,
     )
     from seguridad import (
+        PROMPT_SYSTEM,
         IntentoDeInyeccionError,
         construir_mensajes,
         filtrar_documentos_por_rol,
         filtrar_documentos_sospechosos,
+        limpiar_salida,
         validar_pregunta,
         validar_rol,
     )
@@ -287,7 +293,26 @@ def responder_consulta(
 
         contenido_ai = respuesta_ai["content"] if isinstance(respuesta_ai, dict) else respuesta_ai.content
         texto_respuesta = normalizar_texto_respuesta(contenido_ai)
-        if fuentes and not any(f in texto_respuesta for f in fuentes):
+        texto_respuesta = limpiar_salida(texto_respuesta, internos=[PROMPT_SYSTEM])
+
+        fragmentos_respaldo = [
+            {"fuente": d.metadata.get("fuente", ""), "texto": d.page_content}
+            for d in limpios
+        ]
+        problemas = problemas_de_respaldo(
+            texto_respuesta, fragmentos_respaldo, RESPUESTA_SIN_CONTEXTO
+        )
+        if problemas:
+            codigos = ",".join(codigo for codigo, _ in problemas)
+            registrar_evento(
+                auditoria,
+                "respuesta_sin_respaldo",
+                nivel=logging.WARNING,
+                codigos=codigos,
+            )
+            texto_respuesta = RESPUESTA_SIN_CONTEXTO
+            fuentes = []
+        elif fuentes and not any(f in texto_respuesta for f in fuentes):
             texto_respuesta = f"{texto_respuesta}\n\nFuentes: {', '.join(f'[{f}]' for f in fuentes)}"
 
         tokens = (

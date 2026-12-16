@@ -10,6 +10,7 @@ Implementa:
 """
 
 import re
+import unicodedata
 from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -66,9 +67,15 @@ def validar_rol(rol: str) -> int:
     return ROLES_NIVEL[rol_norm]
 
 
+def sin_tildes(texto: str) -> str:
+    """Elimina signos diacriticos (compuestos o sueltos NFD) para normalizar deteccion."""
+    descompuesto = unicodedata.normalize("NFD", texto)
+    return "".join(c for c in descompuesto if not unicodedata.combining(c))
+
+
 def detectar_inyeccion(texto: str) -> list[str]:
     """Busca patrones típicos de Prompt Injection sobre un texto dado."""
-    texto_normalizado = (texto or "").lower()
+    texto_normalizado = sin_tildes((texto or "").lower())
     return [p for p in PATRONES_SOSPECHOSOS if re.search(p, texto_normalizado)]
 
 

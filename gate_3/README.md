@@ -188,6 +188,7 @@ gate_3/
 ```
 
 ### Documentación de referencia y evidencias
+- [Arquitectura Completa del Sistema y Herramientas](docs/diagrama_arquitectura_completa_gate3.png)
 - [Guía Completa del Bloque 45 (Documentación Viva y Gobernanza)](docs/guia_documentacion_viva_y_gobernanza.md), [Diagrama API Viva](docs/diagrama_bloque45_api_viva.png) y [Diagrama Gobernanza Cruzada](docs/diagrama_bloque45_gobernanza_cruzada.png)
 - [Referencia de la API](docs/api.md), [Decisiones de Arquitectura](docs/decisiones.md) y [Limitaciones Conocidas](docs/limitaciones.md)
 - [Ficha de Diseño Funcional](docs/ficha_diseno_funcional.md) y [Revisión del Alcance](docs/revision_alcance.md)

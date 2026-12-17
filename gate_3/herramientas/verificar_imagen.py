@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -13,6 +14,7 @@ if str(RUTA_GATE_3) not in sys.path:
     sys.path.insert(0, str(RUTA_GATE_3))
 
 from api.cliente_externo import CASOS, evaluar_respuesta, resumir_evidencia
+RUTA_COMPOSE = RUTA_GATE_3 / "compose.yml"
 NOMBRE_CONTENEDOR = "verificacion-cotizador-gate3"
 PUERTO_HOST = 8099
 BASE_URL = f"http://127.0.0.1:{PUERTO_HOST}"
@@ -149,13 +151,39 @@ def ejecutar(imagen: str, con_env: bool = False) -> bool:
     return cumplidas == total
 
 
-if __name__ == "__main__":
+def imagen_de_compose(ruta: Path = RUTA_COMPOSE) -> str:
+    """Etiqueta ``image:`` del servicio ``api`` en ``compose.yml``.
+
+    Es la imagen que construye ``docker compose up --build``. Se lee del archivo en vez
+    de fijarla aquí porque una etiqueta escrita a mano quedó desfasada (``0.1`` contra
+    ``0.2``) y el verificador fallaba sin argumentos.
+    """
+    texto = ruta.read_text(encoding="utf-8")
+    servicio = re.search(r"^  api:\n((?:(?:    .*)?\n)*)", texto, re.M)
+    imagen = servicio and re.search(r"^    image:\s*(\S+)\s*$", servicio.group(1), re.M)
+    if not imagen:
+        raise ValueError(f"{ruta} no declara image: para el servicio api")
+    return imagen.group(1)
+
+
+def argumentos(lista: list[str] | None = None) -> argparse.Namespace:
+    """Lee la línea de comandos; sin imagen, usa la del servicio api de compose.yml."""
     parser = argparse.ArgumentParser(description="Verifica imagen Docker de Cotizador_Admin")
-    parser.add_argument("imagen", nargs="?", default="cotizador-admin:0.1")
+    parser.add_argument(
+        "imagen",
+        nargs="?",
+        help="Imagen a verificar. Por omisión, la del servicio api en compose.yml.",
+    )
     parser.add_argument(
         "--con-env",
         action="store_true",
         help="Monta .env e indice/ desde fuera para ejecutar también V-02..V-04 con Gemini",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(lista)
+    args.imagen = args.imagen or imagen_de_compose()
+    return args
+
+
+if __name__ == "__main__":
+    args = argumentos()
     sys.exit(0 if ejecutar(args.imagen, con_env=args.con_env) else 1)

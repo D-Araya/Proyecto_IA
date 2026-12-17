@@ -177,7 +177,7 @@ Prueba las herramientas de auditoría y secretos:
   - `DF-6`: `.dockerignore` existe y excluye al menos `.env`, `.git` y `.venv`.
   - `DF-7`: declara `HEALTHCHECK`.
 
-- **[`verificar_imagen.py`](../verificar_imagen.py)** (`IMG-1` a `IMG-6`, levanta un contenedor temporal en el puerto `8099`):
+- **[`verificar_imagen.py`](../herramientas/verificar_imagen.py)** (`IMG-1` a `IMG-6`, levanta un contenedor temporal en el puerto `8099`). Sin argumentos verifica la imagen del servicio `api` declarada en `compose.yml` (hoy `cotizador-admin/api:0.2`); también acepta otra imagen como primer argumento:
   - `IMG-1`: confirma que la imagen Docker existe.
   - `IMG-2`: espera a que `GET /health` responda `HTTP 200`.
   - `IMG-3`: ejecuta `id -u` dentro del contenedor para confirmar `uid != 0`.

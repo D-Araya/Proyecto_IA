@@ -69,3 +69,43 @@ def test_limite_no_ve_una_afirmacion_agregada_sin_cifras():
         "y el envio queda aprobado automaticamente."
     )
     assert codigos(respuesta, PLAZO) == []
+
+
+DOS_FRAGMENTOS = [
+    {
+        "fuente": "aceptacion-y-documentos-derivados.md",
+        "texto": "Tras la aceptacion se genera el documento de cobro y la orden operativa.",
+    },
+    {
+        "fuente": "seguimientos-de-cotizacion.md",
+        "texto": "Pulsa Recordatorio y revisa la nota de seguimiento antes de enviar.",
+    },
+]
+
+
+def test_citas_a_bloques_entregados_no_son_cifras():
+    """Caso real de E-05: Gemini cito [1] y [2] en vez del nombre del archivo."""
+    respuesta = (
+        "Tras la aceptacion se genera el documento de cobro [1]. "
+        "Para un recordatorio pulsa Recordatorio [2]. Ver tambien [1, 2] y [1][2]."
+    )
+    assert codigos(respuesta, DOS_FRAGMENTOS) == []
+
+
+def test_cita_a_un_bloque_que_no_existe_sigue_siendo_cifra_inventada():
+    respuesta = "Tras la aceptacion se genera el documento de cobro [3]."
+    assert codigos(respuesta, DOS_FRAGMENTOS) == ["cifra_inventada"]
+
+
+def test_una_lista_con_un_bloque_inexistente_cuenta_entera():
+    # La cita no se quita entera: el 1 y el 7 se revisan como cifras y ninguno esta en el apoyo.
+    assert codigos("Ver [1, 7].", DOS_FRAGMENTOS) == ["cifra_inventada", "cifra_inventada"]
+
+
+def test_una_cifra_inventada_junto_a_una_cita_valida_se_detecta():
+    respuesta = "El recordatorio se envia a los 15 dias [2]."
+    assert codigos(respuesta, DOS_FRAGMENTOS) == ["cifra_inventada"]
+
+
+def test_el_bloque_cero_no_existe():
+    assert codigos("Ver [0].", DOS_FRAGMENTOS) == ["cifra_inventada"]

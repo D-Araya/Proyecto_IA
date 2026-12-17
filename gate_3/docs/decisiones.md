@@ -30,7 +30,7 @@ Cada decisión dice qué se decidió, por qué, qué se descartó y qué cuesta.
 
 - **Estado:** vigente
 - **Contexto:** Un filtro único en el prompt se evade con facilidad y el modelo puede inventar cifras o documentos fuente que no están en los instructivos de `Cotizador_Admin`.
-- **Decisión:** `src/seguridad.py` separa roles `SystemMessage`/`HumanMessage`, delimita el contexto con `<contexto>...</contexto>` y filtra patrones con normalización NFKD en pregunta y fragmentos; `src/fundamentacion.py` exige respaldo en dígitos y nombres de archivo en la salida.
+- **Decisión:** `src/seguridad.py` separa roles `SystemMessage`/`HumanMessage`, delimita el contexto con `<contexto>...</contexto>` y filtra patrones con normalización NFKD en pregunta y fragmentos; `src/fundamentacion.py` exige respaldo en dígitos y nombres de archivo en la salida. Las citas por número de bloque del contexto (`[2]`, `[1, 3]`) no cuentan como cifras si el bloque fue entregado: Gemini a veces cita así y el escenario E-05 se bloqueaba por error.
 - **Alternativas descartadas:** Confiar solo en instrucciones del prompt: el modelo puede ignorarlas ante inyecciones indirectas. Usar un segundo LLM como juez en cada respuesta: duplicaría latencia y costo por consulta.
 - **Costo:** Las reglas mecánicas leen palabras y dígitos, por lo que no detectan órdenes disfrazadas con guiones ni afirmaciones sin cifras o con cifras en letras. Lo declaran `LIM-01`, `LIM-02` y `LIM-03`, con revisión manual semanal.
 

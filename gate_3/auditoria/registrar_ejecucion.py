@@ -25,6 +25,7 @@ if str(RAIZ_GATE_3) not in sys.path:
 from auditoria.buscar_secretos import ASIGNACION, CLAVE_GOOGLE
 from evaluacion import ejecutar_escenarios as ee
 from evaluacion.escenarios import ESCENARIOS
+from herramientas.verificar_imagen import imagen_de_compose
 
 REGISTRO = RAIZ_GATE_3 / "docs" / "registro_ejecucion.md"
 REGISTRO_REL = "docs/registro_ejecucion.md"
@@ -132,12 +133,12 @@ def detectar_componentes(resultados: list[dict]) -> list[tuple[str, str, str]]:
         (
             "Interfaz web",
             "real",
-            "contenedor cotizador-admin/interfaz:0.1 (FastAPI :8080)",
+            f"contenedor {imagen_de_compose(servicio='interfaz')} (FastAPI :8080)",
         ),
         (
             "API HTTP",
             "real",
-            "contenedor cotizador-admin/api:0.2 (FastAPI :8000, RBAC y contratos)",
+            f"contenedor {imagen_de_compose(servicio='api')} (FastAPI :8000, RBAC y contratos)",
         ),
         (
             "Recuperación RAG",

@@ -151,18 +151,19 @@ def ejecutar(imagen: str, con_env: bool = False) -> bool:
     return cumplidas == total
 
 
-def imagen_de_compose(ruta: Path = RUTA_COMPOSE) -> str:
-    """Etiqueta ``image:`` del servicio ``api`` en ``compose.yml``.
+def imagen_de_compose(ruta: Path = RUTA_COMPOSE, servicio: str = "api") -> str:
+    """Etiqueta ``image:`` de un servicio de ``compose.yml`` (por omisión, ``api``).
 
     Es la imagen que construye ``docker compose up --build``. Se lee del archivo en vez
-    de fijarla aquí porque una etiqueta escrita a mano quedó desfasada (``0.1`` contra
-    ``0.2``) y el verificador fallaba sin argumentos.
+    de fijarla a mano porque una etiqueta escrita a mano quedó desfasada (``0.1`` contra
+    ``0.2``) y el verificador fallaba sin argumentos. ``auditoria/registrar_ejecucion.py``
+    usa esta misma función para nombrar las imágenes en el registro.
     """
     texto = ruta.read_text(encoding="utf-8")
-    servicio = re.search(r"^  api:\n((?:(?:    .*)?\n)*)", texto, re.M)
-    imagen = servicio and re.search(r"^    image:\s*(\S+)\s*$", servicio.group(1), re.M)
+    bloque = re.search(rf"^  {re.escape(servicio)}:\n((?:(?:    .*)?\n)*)", texto, re.M)
+    imagen = bloque and re.search(r"^    image:\s*(\S+)\s*$", bloque.group(1), re.M)
     if not imagen:
-        raise ValueError(f"{ruta} no declara image: para el servicio api")
+        raise ValueError(f"{ruta} no declara image: para el servicio {servicio}")
     return imagen.group(1)
 
 

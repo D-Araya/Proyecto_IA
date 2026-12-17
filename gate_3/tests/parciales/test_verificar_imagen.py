@@ -54,3 +54,32 @@ def test_falla_claro_si_api_no_declara_imagen(tmp_path):
     ruta.write_text(COMPOSE_DE_PRUEBA.replace("    image: equipo/api:9.9\n", ""), encoding="utf-8")
     with pytest.raises(ValueError, match="servicio api"):
         v.imagen_de_compose(ruta)
+
+
+def test_lee_la_imagen_de_cualquier_servicio(tmp_path):
+    ruta = tmp_path / "compose.yml"
+    ruta.write_text(COMPOSE_DE_PRUEBA, encoding="utf-8")
+    assert v.imagen_de_compose(ruta, servicio="interfaz") == "equipo/interfaz:1.0"
+    with pytest.raises(ValueError, match="servicio otro"):
+        v.imagen_de_compose(ruta, servicio="otro")
+
+
+def test_el_registro_nombra_las_imagenes_de_compose(tmp_path, monkeypatch):
+    """registrar_ejecucion.py ya no escribe las etiquetas a mano: si compose.yml cambia, el registro también."""
+    from auditoria import registrar_ejecucion as re_doc
+
+    ruta = tmp_path / "compose.yml"
+    ruta.write_text(COMPOSE_DE_PRUEBA, encoding="utf-8")
+    monkeypatch.setattr(re_doc, "imagen_de_compose", lambda servicio: v.imagen_de_compose(ruta, servicio))
+
+    detalles = {nombre: detalle for nombre, _, detalle in re_doc.detectar_componentes([])}
+    assert detalles["Interfaz web"].startswith("contenedor equipo/interfaz:1.0 ")
+    assert detalles["API HTTP"].startswith("contenedor equipo/api:9.9 ")
+
+
+def test_el_registro_usa_hoy_las_imagenes_reales_de_compose():
+    from auditoria import registrar_ejecucion as re_doc
+
+    detalles = {nombre: detalle for nombre, _, detalle in re_doc.detectar_componentes([])}
+    assert v.imagen_de_compose(servicio="api") in detalles["API HTTP"]
+    assert v.imagen_de_compose(servicio="interfaz") in detalles["Interfaz web"]

@@ -1,7 +1,8 @@
 """R12: cada consulta escribe una sola línea ``consulta_completada`` en el JSONL.
 
-Las pruebas redirigen el logger ``gate3_rag`` a un archivo temporal y leen ese
-archivo: verifican lo que quedó escrito, no lo que la función devolvió.
+El fixture ``registro_jsonl`` de ``tests/conftest.py`` redirige el logger
+``gate3_rag`` a un archivo temporal; las pruebas leen ese archivo: verifican lo
+que quedó escrito, no lo que la función devolvió.
 No usan red, Chroma ni Gemini.
 """
 
@@ -17,7 +18,6 @@ if str(RUTA_GATE_3) not in sys.path:
     sys.path.insert(0, str(RUTA_GATE_3))
 
 from api.contratos import ContratoIncumplido
-from src.logs import configurar_logger
 from src.servicio_rag import ModeloSimuladoCitador, responder_consulta
 
 CAMPOS_R12 = {
@@ -68,17 +68,6 @@ DOC_INYECTADO = Document(
 )
 
 
-@pytest.fixture
-def registro_temporal(tmp_path):
-    """Redirige el logger a un JSONL temporal y lo restaura al terminar."""
-    ruta = tmp_path / "rag.jsonl"
-    configurar_logger(ruta_archivo=ruta, emitir_consola=False)
-    try:
-        yield ruta
-    finally:
-        configurar_logger()
-
-
 def lineas_de_cierre(ruta: Path, trace_id: str) -> list[dict]:
     """Devuelve las líneas ``consulta_completada`` escritas para un trace_id."""
     registros = [json.loads(l) for l in ruta.read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -98,11 +87,11 @@ def consultar(pregunta: str, docs: list[Document], modelo) -> dict:
     )
 
 
-def test_consulta_respondida_deja_una_linea_con_todos_los_campos(registro_temporal):
+def test_consulta_respondida_deja_una_linea_con_todos_los_campos(registro_jsonl):
     pregunta = "Como se calcula el margen? Mi correo es ana.perez@example.com"
     res = consultar(pregunta, [DOC_MARGEN], ModeloSimuladoCitador())
 
-    lineas = lineas_de_cierre(registro_temporal, res["trace_id"])
+    lineas = lineas_de_cierre(registro_jsonl, res["trace_id"])
     assert len(lineas) == 1
     linea = lineas[0]
     assert CAMPOS_R12 <= set(linea)
@@ -119,11 +108,11 @@ def test_consulta_respondida_deja_una_linea_con_todos_los_campos(registro_tempor
     assert linea["pregunta_len"] == len(pregunta)
 
 
-def test_la_pregunta_se_guarda_como_huella_y_nunca_como_texto(registro_temporal):
+def test_la_pregunta_se_guarda_como_huella_y_nunca_como_texto(registro_jsonl):
     pregunta = "Como se calcula el margen? Mi correo es ana.perez@example.com"
     consultar(pregunta, [DOC_MARGEN], ModeloSimuladoCitador())
 
-    contenido = registro_temporal.read_text(encoding="utf-8")
+    contenido = registro_jsonl.read_text(encoding="utf-8")
     assert "ana.perez" not in contenido
     assert "Como se calcula" not in contenido
 
@@ -155,11 +144,11 @@ def test_la_pregunta_se_guarda_como_huella_y_nunca_como_texto(registro_temporal)
     ],
 )
 def test_toda_salida_sin_llm_deja_una_linea_con_costo_cero(
-    registro_temporal, pregunta, docs, modelo, estado, etapas
+    registro_jsonl, pregunta, docs, modelo, estado, etapas
 ):
     res = consultar(pregunta, docs, modelo)
 
-    lineas = lineas_de_cierre(registro_temporal, res["trace_id"])
+    lineas = lineas_de_cierre(registro_jsonl, res["trace_id"])
     assert len(lineas) == 1
     linea = lineas[0]
     assert CAMPOS_R12 <= set(linea)
@@ -169,13 +158,13 @@ def test_toda_salida_sin_llm_deja_una_linea_con_costo_cero(
     assert linea["costo_usd"] == 0.0
 
 
-def test_contrato_incumplido_tambien_deja_su_linea_antes_de_propagarse(registro_temporal):
+def test_contrato_incumplido_tambien_deja_su_linea_antes_de_propagarse(registro_jsonl):
     with pytest.raises(ContratoIncumplido):
         consultar("Cual es el margen minimo?", [DOC_MARGEN], ModeloSinContenido())
 
     registros = [
         json.loads(l)
-        for l in registro_temporal.read_text(encoding="utf-8").splitlines()
+        for l in registro_jsonl.read_text(encoding="utf-8").splitlines()
         if l.strip()
     ]
     cierres = [r for r in registros if r["evento"] == "consulta_completada"]

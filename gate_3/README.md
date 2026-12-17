@@ -120,6 +120,8 @@ python -m pytest -q
 
 Las pruebas en `tests/` cubren contratos entre etapas (`api/contratos.py`), integridad de los 7 manuales de `corpus/`, seguridad en tres capas y RBAC (`tests/parciales/test_seguridad.py`), reglas de fundamentación (`tests/parciales/test_fundamentacion.py`), indexación sin duplicados y búsqueda de prueba por rol (`tests/parciales/test_indexacion.py`), la línea única `consulta_completada` del registro JSONL en cada tipo de salida (`tests/parciales/test_observabilidad.py`), validadores de ejecución y matriz (`tests/auditoria/`), generador de referencia API (`tests/parciales/test_api_md.py`), y verificadores de README y decisiones (`tests/parciales/test_readme.py`, `tests/parciales/test_decisiones.py`).
 
+Las pruebas no escriben en `logs/rag.jsonl`: `tests/conftest.py` redirige el registro a un archivo temporal en cada prueba. Así no se mezclan con las líneas que escribe el contenedor `api` por el volumen `./logs`.
+
 ### Verificadores ejecutables de calidad y documentación
 
 - `python api/generar_api_md.py --comprobar`: verifica que `docs/api.md` coincida con el contrato y las respuestas reales del servicio.
@@ -205,6 +207,7 @@ gate_3/
 ├── herramientas/                # Diagnóstico por etapa, inspección y validadores Docker
 ├── mitigaciones/                # Sondas de alucinación, ataques, dobles y verificador de defensas
 ├── tests/                       # Pruebas unitarias offline (pytest)
+│   ├── conftest.py              # Redirige el registro JSONL a un archivo temporal en cada prueba
 │   ├── auditoria/               # Pruebas de matriz, registro y secretos
 │   └── parciales/               # Pruebas parciales de contratos, seguridad, fundamentación, API, README y decisiones
 ├── .env.example                 # Plantilla de variables de entorno (sin llaves reales)

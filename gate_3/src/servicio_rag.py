@@ -1,5 +1,6 @@
 """Servicio RAG modular de Cotizador_Admin para Gate 3."""
 
+from datetime import datetime, timezone
 import json
 import logging
 import os
@@ -188,6 +189,45 @@ def _recuperar_con_rol(vectorstore, pregunta: str, rol: str, k: int) -> list[Doc
     return retriever.invoke(pregunta)
 
 
+TOKENS_EN_CERO = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+
+
+def registrar_cierre(
+    auditoria: list[dict],
+    pregunta: str,
+    rol: str,
+    estado: str,
+    tiempos_ms: dict[str, float],
+    tokens: dict[str, int] | None = None,
+    costo_usd: float = 0.0,
+    n_fuentes: int = 0,
+) -> dict:
+    """Escribe la línea única ``consulta_completada`` que resume una consulta (R12).
+
+    Se llama una sola vez por consulta en todas las salidas: respondida, bloqueada,
+    sin contexto, error controlado o contrato incumplido. La pregunta se guarda como
+    huella SHA-256 y longitud, nunca como texto, por la decisión D-05 (sin PII).
+    """
+    tokens = tokens or TOKENS_EN_CERO
+    return registrar_evento(
+        auditoria,
+        "consulta_completada",
+        nivel=logging.WARNING if estado in {"error", "contrato_incumplido"} else logging.INFO,
+        fecha=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        estado=estado,
+        rol=(rol or "").strip().lower(),
+        pregunta_hash=generar_huella(pregunta or ""),
+        pregunta_len=len(pregunta or ""),
+        tiempos_ms=dict(tiempos_ms),
+        tiempo_total_ms=round(sum(tiempos_ms.values()), 2),
+        input_tokens=tokens["input_tokens"],
+        output_tokens=tokens["output_tokens"],
+        total_tokens=tokens["total_tokens"],
+        costo_usd=costo_usd,
+        n_fuentes=n_fuentes,
+    )
+
+
 def responder_consulta(
     pregunta: str,
     vectorstore=None,
@@ -217,7 +257,8 @@ def responder_consulta(
 
         # 1. Capa 3 directa: validar la pregunta del usuario
         try:
-            validar_pregunta(pregunta)
+            with medir_etapa(tiempos_ms, "validacion_entrada"):
+                validar_pregunta(pregunta)
         except IntentoDeInyeccionError as err:
             registrar_evento(
                 auditoria,
@@ -226,6 +267,7 @@ def responder_consulta(
                 pregunta_hash=generar_huella(pregunta or ""),
                 motivo=str(err),
             )
+            registrar_cierre(auditoria, pregunta, rol, "bloqueada", tiempos_ms)
             return {
                 "trace_id": trace_id,
                 "bloqueado": True,
@@ -285,6 +327,7 @@ def responder_consulta(
                 n_autorizados=len(docs_autorizados),
                 n_descartados=len(descartados),
             )
+            registrar_cierre(auditoria, pregunta, rol, "sin_contexto", tiempos_ms)
             return {
                 "trace_id": trace_id,
                 "bloqueado": False,
@@ -349,6 +392,16 @@ def responder_consulta(
             chars_respuesta=len(texto_respuesta),
             respuesta_hash=generar_huella(texto_respuesta),
         )
+        registrar_cierre(
+            auditoria,
+            pregunta,
+            rol,
+            "respondida" if fuentes else "sin_respaldo",
+            tiempos_ms,
+            tokens=tokens,
+            costo_usd=costo_usd,
+            n_fuentes=len(fuentes),
+        )
 
         return {
             "trace_id": trace_id,
@@ -369,6 +422,7 @@ def responder_consulta(
             nivel=logging.ERROR,
             detalle=str(exc),
         )
+        registrar_cierre(auditoria, pregunta, rol, "contrato_incumplido", tiempos_ms)
         raise
 
     except Exception as exc:
@@ -378,6 +432,7 @@ def responder_consulta(
             nivel=logging.ERROR,
             tipo_error=type(exc).__name__,
         )
+        registrar_cierre(auditoria, pregunta, rol, "error", tiempos_ms)
         return {
             "trace_id": trace_id,
             "bloqueado": False,

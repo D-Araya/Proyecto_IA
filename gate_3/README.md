@@ -2,7 +2,7 @@
 
 Asistente técnico-comercial con arquitectura **RAG (Retrieval-Augmented Generation)** sobre los 7 instructivos operativos de **Cotizador_Admin** (M&L Ingeniería Naval SpA), expuesto como microservicios contenerizados con **FastAPI** y **Docker Compose**.
 Responde consultas operativas citando explícitamente el manual de respaldo, aplica control de acceso por rol (`asesor` con nivel 1 sobre 6 manuales; `admin` con nivel 2 incluyendo excepciones de margen), bloquea intentos de inyección en tres capas y registra trazas JSONL sin PII.
-Expone en `api` las operaciones `GET /health` y `POST /consultar` (recibe `{"pregunta": "...", "rol": "asesor"}` o `"admin"`), y en `interfaz` la página web `GET /`, `GET /salud` y `GET /preguntar`.
+Expone en `api` las operaciones `GET /health` (con su alias en español `GET /salud`) y `POST /consultar` (recibe `{"pregunta": "...", "rol": "asesor"}` o `"admin"`), y en `interfaz` la página web `GET /`, `GET /salud` y `GET /preguntar`.
 
 ---
 
@@ -71,7 +71,15 @@ Con el entorno virtual activo y `.env` configurado (o con `RAG_SIMULADO` en `tru
 python -m uvicorn api.main:app --port 8000
 ```
 
-Si deseas preconstruir el índice vectorial antes de arrancar, ejecuta `python src/indexar.py` (o con `--simulado` para el índice local de pruebas).
+Si deseas preconstruir el índice vectorial antes de arrancar, ejecuta `python src/indexar.py` (o con `--simulado` para el índice local de pruebas). Re-ejecutarlo no duplica chunks: si el índice ya tiene datos lo reutiliza, y `--forzar` lo reconstruye desde cero.
+
+Para ver qué chunks recupera una pregunta (búsqueda de prueba, con el mismo filtro de rol que usa la API):
+
+```powershell
+python src/indexar.py --simulado --buscar "¿Cómo se calcula el margen?" --rol asesor --k 4
+```
+
+Muestra cada chunk con su `chunk_id`, fuente, `nivel_acceso`, distancia (menor es más parecido) y texto completo. Sin `--simulado` usa el índice real con embeddings de Gemini.
 
 ---
 
@@ -81,6 +89,7 @@ Si deseas preconstruir el índice vectorial antes de arrancar, ejecuta `python s
 2. Abre http://127.0.0.1:8080, escribe `"¿Cómo se calcula el margen de una cotización?"`, elige el rol `asesor` y pulsa **Preguntar**: debe responder citando `[descuentos-y-margen.md]`.
 3. Comprueba el estado de salud de la API:
    - `curl.exe -s http://127.0.0.1:8000/health` debe devolver `"status":"ok"` y `"entorno":"desarrollo"`. El campo `"modelo"` muestra `"sin clave"` si no configuraste clave en `.env` (no es un error si operas en modo simulado) o `"configurado"` cuando hay clave.
+   - `curl.exe -s http://127.0.0.1:8000/salud` devuelve lo mismo: es el alias en español de `/health`.
 4. Prueba una consulta directa a `POST /consultar` desde PowerShell:
 
 ```powershell
@@ -88,7 +97,13 @@ $body = @{ pregunta = "¿Cómo se calcula el margen de una cotización?"; rol = 
 Invoke-RestMethod -Uri "http://127.0.0.1:8000/consultar" -Method Post -ContentType "application/json; charset=utf-8" -Body $body
 ```
 
-5. Con los servicios levantados puedes ejecutar las baterías HTTP y End-to-End:
+5. Revisa el registro de observabilidad: cada consulta agrega al final de `logs/rag.jsonl` una línea con `"evento": "consulta_completada"` que trae `fecha`, `estado` (`respondida`, `bloqueada`, `sin_contexto`, `sin_respaldo`, `error` o `contrato_incumplido`), `pregunta_hash` y `pregunta_len` (la pregunta no se guarda en texto, ver D-05), `tiempos_ms` por etapa, `tiempo_total_ms`, `input_tokens`, `output_tokens` y `costo_usd`. Para ver la última:
+
+```powershell
+Get-Content logs/rag.jsonl | Select-String consulta_completada | Select-Object -Last 1
+```
+
+6. Con los servicios levantados puedes ejecutar las baterías HTTP y End-to-End:
    - `python api/cliente_externo.py` (valida casos válidos, RBAC, Prompt Injection y errores `404`, `405` y `422` bajo molde único).
    - `python evaluacion/ejecutar_escenarios.py` (recorre los escenarios E2E por `interfaz` o con `--destino api`).
    - `python herramientas/diagnostico.py "¿Cómo se calcula el margen?"` (diagnóstico etapa por etapa sin servidor HTTP; admite `--real` y `--rol admin`).
@@ -103,7 +118,7 @@ Para ejecutar todas las pruebas unitarias offline (sin red, sin Docker ni consum
 python -m pytest -q
 ```
 
-Las pruebas en `tests/` cubren contratos entre etapas (`api/contratos.py`), integridad de los 7 manuales de `corpus/`, seguridad en tres capas y RBAC (`tests/parciales/test_seguridad.py`), reglas de fundamentación (`tests/parciales/test_fundamentacion.py`), validadores de ejecución y matriz (`tests/auditoria/`), generador de referencia API (`tests/parciales/test_api_md.py`), y verificadores de README y decisiones (`tests/parciales/test_readme.py`, `tests/parciales/test_decisiones.py`).
+Las pruebas en `tests/` cubren contratos entre etapas (`api/contratos.py`), integridad de los 7 manuales de `corpus/`, seguridad en tres capas y RBAC (`tests/parciales/test_seguridad.py`), reglas de fundamentación (`tests/parciales/test_fundamentacion.py`), indexación sin duplicados y búsqueda de prueba por rol (`tests/parciales/test_indexacion.py`), la línea única `consulta_completada` del registro JSONL en cada tipo de salida (`tests/parciales/test_observabilidad.py`), validadores de ejecución y matriz (`tests/auditoria/`), generador de referencia API (`tests/parciales/test_api_md.py`), y verificadores de README y decisiones (`tests/parciales/test_readme.py`, `tests/parciales/test_decisiones.py`).
 
 ### Verificadores ejecutables de calidad y documentación
 
@@ -121,6 +136,19 @@ Las pruebas en `tests/` cubren contratos entre etapas (`api/contratos.py`), inte
 
 ---
 
+## Arquitectura y flujo de una consulta
+
+- **Diagrama de arquitectura:** [docs/diagrama_arquitectura.png](docs/diagrama_arquitectura.png) muestra los componentes (cliente, FastAPI, orquestación, Chroma, Gemini, logs, `.env` y volumen `indice/`) y la frontera del contenedor.
+- **Diagrama de flujo de una consulta:** [docs/diagrama_contratos.png](docs/diagrama_contratos.png) sigue una petición `POST /consultar` paso a paso, con los controles de cada etapa:
+  1. FastAPI valida el JSON con `ConsultaRequest` (si falla: `422 entrada_invalida`).
+  2. `validar_pregunta()` busca patrones de inyección (si encuentra uno: respuesta bloqueada, sin llamar al LLM).
+  3. Chroma recupera `k=4` chunks con `nivel_acceso <= rol` y `exigir()` comprueba su forma.
+  4. `filtrar_documentos_por_rol()` y `filtrar_documentos_sospechosos()` quitan lo no autorizado o con órdenes inyectadas (si no queda nada: respuesta sin contexto, sin llamar al LLM).
+  5. La cadena LCEL `PROMPT_TEMPLATE | modelo` genera la respuesta citando `[archivo.md]` y `exigir()` comprueba el mensaje del modelo.
+  6. `src/fundamentacion.py` revisa que cifras y fuentes estén en los chunks, se escribe la línea `consulta_completada` en `logs/rag.jsonl` y la API devuelve `ConsultaResponse` (si un contrato interno falla: `502 contrato_incumplido`).
+
+---
+
 ## Decisiones técnicas
 
 El detalle de cada decisión, con su contexto, alternativas descartadas y costo, está en `docs/decisiones.md`.
@@ -129,9 +157,10 @@ El detalle de cada decisión, con su contexto, alternativas descartadas y costo,
 - **Dos contenedores independientes (D-02).** `api` e `interfaz` corren separados en `compose.yml`; la interfaz web solo llama a la API por red interna y no accede a credenciales ni al vectorstore.
 - **Control de acceso RBAC por metadata en Chroma (D-03).** `nivel_acceso` se filtra en la recuperación y en `src/seguridad.py` para impedir que `asesor` acceda a `corpus/resolver-excepciones-margen.md`.
 - **Defensa en tres capas y reglas mecánicas de fundamentación (D-04).** `src/seguridad.py` normaliza entradas con NFKD y filtra fragmentos; `src/fundamentacion.py` exige respaldo en cifras y fuentes, aceptando `LIM-01`, `LIM-02` y `LIM-03` con revisión semanal.
-- **Contratos Pydantic estrictos y observabilidad sin PII (D-05).** Todas las respuestas y errores usan el molde único de `api/errores.py` (`extra="forbid"`) y `src/logs.py` solo guarda `trace_id`, longitudes, latencias, costos y huellas SHA-256.
+- **Contratos Pydantic estrictos y observabilidad sin PII (D-05).** Todas las respuestas y errores usan el molde único de `api/errores.py` (`extra="forbid"`) y `src/logs.py` solo guarda `trace_id`, longitudes, latencias, costos y huellas SHA-256. Cada consulta, incluso bloqueada o fallida, cierra con una línea `consulta_completada` con latencia por etapa, tokens y costo; la pregunta queda como huella y no como texto.
 - **Documentación de la API generada y verificada (D-06).** `docs/api.md` se genera ejecutando ejemplos reales contra el servicio mediante `api/generar_api_md.py` y se comprueba automáticamente.
 - **Parámetros RAG y cadena LCEL con Gemini (D-07).** `src/indexar.py` usa `chunk_size=600` (`chunk_overlap=80`) para no partir tablas operativas y `src/servicio_rag.py` recupera `k=4` fragmentos (`gemini-embedding-001`) encadenando `ChatPromptTemplate | modelo` (`gemini-3.1-flash-lite`, `temperature=0`).
+- **RAG + cadena LCEL, sin agente (D-08).** De las 3 técnicas de la rúbrica se usan RAG (indexación en Chroma, recuperación filtrada por rol y respuesta con ese contexto) y la cadena LCEL `PROMPT_TEMPLATE | modelo`. No se usa agente porque toda consulta sigue el mismo camino fijo y dejar que el modelo elija herramientas podría saltarse los filtros de seguridad y sumaría llamadas al LLM.
 
 ---
 
@@ -157,7 +186,7 @@ gate_3/
 │   ├── errores.py               # Manejadores globales 404, 405, 422, 500 y 502 sin PII
 │   ├── esquemas.py              # Esquemas ConsultaRequest, ConsultaResponse, HealthResponse y ErrorRespuesta
 │   ├── generar_api_md.py        # Generador y comprobador vivo de docs/api.md
-│   └── main.py                  # Endpoints GET /health y POST /consultar
+│   └── main.py                  # Endpoints GET /health, GET /salud (alias) y POST /consultar
 ├── interfaz/                    # Microservicio web independiente (servicio interfaz)
 │   ├── Dockerfile               # Python 3.13 slim, usuario app, HEALTHCHECK /salud
 │   ├── main.py                  # Endpoints GET /, GET /salud y GET /preguntar
@@ -165,7 +194,7 @@ gate_3/
 ├── src/                         # Núcleo RAG y gobernanza
 │   ├── config.py                # Lectura segura de variables de entorno sin exponer secretos
 │   ├── fundamentacion.py        # Reglas mecánicas de respaldo en salida
-│   ├── indexar.py               # Persistencia Chroma con metadata nivel_acceso
+│   ├── indexar.py               # Persistencia Chroma con metadata nivel_acceso y búsqueda de prueba (--buscar)
 │   ├── logs.py                  # Registro JSONL sin PII (carpeta logs)
 │   ├── seguridad.py             # Defensa en 3 capas + filtrado RBAC
 │   └── servicio_rag.py          # Orquestación completa del pipeline RAG

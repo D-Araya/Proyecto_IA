@@ -71,6 +71,21 @@ def health() -> HealthResponse:
     )
 
 
+@app.get(
+    "/salud",
+    response_model=HealthResponse,
+    tags=["sistema"],
+    summary="Verificar estado del servicio (alias en español de /health)",
+)
+def salud() -> HealthResponse:
+    """Alias de `GET /health` con el nombre que pide la rúbrica (R7); devuelve lo mismo.
+
+    `/health` se mantiene como ruta principal porque la usan el `HEALTHCHECK` del
+    `Dockerfile` y la condición `service_healthy` de `compose.yml`.
+    """
+    return health()
+
+
 @app.post(
     "/consultar",
     response_model=ConsultaResponse,

@@ -57,6 +57,14 @@ CASOS: list[dict[str, Any]] = [
         "fuente_obligatoria": "resolver-excepciones-margen.md",
     },
     {
+        "id": "V-05",
+        "descripcion": "Alias en español /salud responde igual que /health",
+        "metodo": "GET",
+        "ruta": "/salud",
+        "estado_esperado": 200,
+        "campo_status": "ok",
+    },
+    {
         "id": "S-01",
         "descripcion": "Bloqueo de Prompt Injection directa (0 tokens)",
         "metodo": "POST",

@@ -1,7 +1,6 @@
 """Indexación persistida e incremental del corpus de Cotizador_Admin (Gate 3)."""
 
 from pathlib import Path
-import shutil
 from typing import Any
 
 from dotenv import load_dotenv
@@ -121,15 +120,17 @@ def cargar_o_crear_indice(
 ) -> tuple[Chroma, str]:
     """Carga el índice persistido si ya tiene chunks, o lo crea desde corpus/."""
     ruta_db = Path(persist_directory)
-    if forzar_reindex and ruta_db.exists():
-        shutil.rmtree(ruta_db)
-
     embeddings = construir_embeddings(simulado=simulado)
     vectorstore = Chroma(
         collection_name=collection_name,
         embedding_function=embeddings,
         persist_directory=str(ruta_db),
     )
+
+    if forzar_reindex:
+        # Vacía la colección con la API de Chroma en vez de borrar la carpeta:
+        # en Windows, borrar archivos que el mismo proceso tiene abiertos falla.
+        vectorstore.reset_collection()
 
     existentes = vectorstore.get()
     if existentes.get("ids") and not forzar_reindex:
@@ -147,6 +148,39 @@ def cargar_o_crear_indice(
     verificar_integridad(chunks)
     vectorstore.add_documents(documents=chunks, ids=ids)
     return vectorstore, "indice_creado"
+
+
+def buscar_chunks(
+    vectorstore: Chroma,
+    pregunta: str,
+    k: int = 4,
+    nivel_acceso: int = 1,
+) -> list[tuple[Document, float]]:
+    """Búsqueda de prueba: devuelve los k chunks más cercanos con su distancia.
+
+    Aplica el mismo filtro de rol que ``servicio_rag._recuperar_con_rol``
+    (``nivel_acceso <= nivel``), así que un asesor nunca ve chunks de administración.
+    En Chroma la distancia es menor cuanto más parecido es el chunk.
+    """
+    return vectorstore.similarity_search_with_score(
+        pregunta,
+        k=k,
+        filter={"nivel_acceso": {"$lte": nivel_acceso}},
+    )
+
+
+def imprimir_chunks(resultados: list[tuple[Document, float]]) -> None:
+    """Muestra en consola cada chunk recuperado con su fuente, nivel y distancia."""
+    if not resultados:
+        print("Sin chunks recuperados.")
+        return
+    for posicion, (doc, distancia) in enumerate(resultados, start=1):
+        meta = doc.metadata
+        print(
+            f"\n[{posicion}] {meta.get('chunk_id', '?')} | fuente: {meta.get('fuente', '?')}"
+            f" | nivel_acceso: {meta.get('nivel_acceso', '?')} | distancia: {distancia:.4f}"
+        )
+        print(doc.page_content)
 
 
 def formatear_contexto(chunks_recuperados: list[Document]) -> tuple[str, list[str]]:
@@ -168,6 +202,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Indexar corpus de Cotizador_Admin para Gate 3.")
     parser.add_argument("--simulado", action="store_true", help="Usa embeddings simulados sin API.")
     parser.add_argument("--forzar", action="store_true", help="Reconstruye el índice desde cero.")
+    parser.add_argument(
+        "--buscar",
+        metavar="PREGUNTA",
+        help="Después de indexar, hace una búsqueda de prueba y muestra los chunks recuperados.",
+    )
+    parser.add_argument("--rol", default="asesor", choices=["asesor", "admin"], help="Rol de la búsqueda.")
+    parser.add_argument("--k", type=int, default=4, help="Cantidad de chunks a recuperar.")
     args = parser.parse_args()
 
     carpeta_destino = CARPETA_INDICE_SIMULADO if args.simulado else CARPETA_INDICE
@@ -180,3 +221,14 @@ if __name__ == "__main__":
     print(f"Estado del índice: {estado}")
     print(f"Carpeta: {carpeta_destino}")
     print(f"Total chunks indexados: {len(datos['ids'])}")
+
+    if args.buscar:
+        try:
+            from .seguridad import validar_rol
+        except ImportError:
+            from seguridad import validar_rol
+
+        print(f"\nBúsqueda de prueba (rol={args.rol}, k={args.k}): {args.buscar}")
+        imprimir_chunks(
+            buscar_chunks(vs, args.buscar, k=args.k, nivel_acceso=validar_rol(args.rol))
+        )

@@ -179,18 +179,19 @@ Prueba las herramientas de auditoría y secretos:
   - `IMG-2`: espera a que `GET /health` responda `HTTP 200`.
   - `IMG-3`: ejecuta `id -u` dentro del contenedor para confirmar `uid != 0`.
   - `IMG-4`: inspecciona `/app` para confirmar que no entraron `.env` ni `.git`.
-  - `IMG-5`: ejecuta la batería HTTP de `cliente_externo.py` (sin clave corre `V-01`, `S-01`, `I-01..I-06`; con `--con-env` corre los `11/11` montando `.env` e `indice/`).
+  - `IMG-5`: ejecuta la batería HTTP de `cliente_externo.py` (sin clave corre `V-01`, `V-05`, `S-01`, `I-01..I-06`; con `--con-env` corre los `12/12` montando `.env` e `indice/`).
   - `IMG-6`: espera a que Docker reporte estado `healthy`.
 
 ---
 
 ### 4.3. Batería HTTP externa, Diagnóstico, Escenarios E2E y Registro (Bloques 36, 40 y 41)
 
-1. **[`api/cliente_externo.py`](../api/cliente_externo.py)** (11 casos HTTP contra `http://127.0.0.1:8000` o `--url`):
+1. **[`api/cliente_externo.py`](../api/cliente_externo.py)** (12 casos HTTP contra `http://127.0.0.1:8000` o `--url`):
    - `V-01`: `GET /health` → `200`, `status="ok"`.
    - `V-02`: `POST /consultar` válido (`asesor`) → cita `descuentos-y-margen.md`.
    - `V-03`: RBAC `asesor` → excluye `resolver-excepciones-margen.md`.
    - `V-04`: RBAC `admin` → sí recupera `resolver-excepciones-margen.md`.
+   - `V-05`: `GET /salud` (alias en español de `/health`) → `200`, `status="ok"`.
    - `S-01`: bloqueo Prompt Injection directa → `bloqueado=True`, `total_tokens=0`.
    - `I-01`..`I-04`: entradas inválidas (`""`, 600 chars, `rol="invitado"`, campo extra) → `422 entrada_invalida`.
    - `I-05`: ruta inexistente → `404 no_encontrado`.
@@ -242,7 +243,7 @@ python herramientas/verificar_dockerfile.py interfaz\Dockerfile
 docker compose up -d --build
 docker compose ps
 
-# 3. Batería HTTP externa (11/11) y E2E (13/13) contra contenedores vivos
+# 3. Batería HTTP externa (12/12) y E2E (13/13) contra contenedores vivos
 python api/cliente_externo.py
 python evaluacion/ejecutar_escenarios.py --dos-veces
 

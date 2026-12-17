@@ -16,7 +16,7 @@ from api.cliente_externo import CASOS, evaluar_respuesta, resumir_evidencia
 NOMBRE_CONTENEDOR = "verificacion-cotizador-gate3"
 PUERTO_HOST = 8099
 BASE_URL = f"http://127.0.0.1:{PUERTO_HOST}"
-CASOS_SIN_API_KEY = {"V-01", "S-01", "I-01", "I-02", "I-03", "I-04", "I-05", "I-06"}
+CASOS_SIN_API_KEY = {"V-01", "V-05", "S-01", "I-01", "I-02", "I-03", "I-04", "I-05", "I-06"}
 
 
 def docker(*args: str) -> tuple[int, str]:
@@ -98,7 +98,7 @@ def casos_pasan(con_env: bool) -> tuple[bool, str]:
             else:
                 print(f"  [OK] {caso['id']} -> {resumir_evidencia(resp)}")
     bien = len(seleccion) - len(fallos_totales)
-    modo = "todos (con .env externo)" if con_env else "sin secretos (V-01, S-01, I-01..I-06)"
+    modo = "todos (con .env externo)" if con_env else "sin secretos (V-01, V-05, S-01, I-01..I-06)"
     detalle = f"{bien} de {len(seleccion)} casos [{modo}]"
     if fallos_totales:
         detalle += f" | fallos: {fallos_totales}"

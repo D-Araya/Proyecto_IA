@@ -67,6 +67,63 @@ Respuesta: estado **200**.
 }
 ```
 
+## GET /salud
+
+Verificar estado del servicio (alias en español de /health).
+
+Alias de `GET /health` con el nombre que pide la rúbrica (R7); devuelve lo mismo.
+
+`/health` se mantiene como ruta principal porque la usan el `HEALTHCHECK` del
+`Dockerfile` y la condición `service_healthy` de `compose.yml`.
+
+**Campos de la respuesta (200)**
+
+| Campo | Descripcion |
+|-------|-------------|
+| `status` | Estado general del servicio (ok si responde) |
+| `servicio` | Nombre identificador de la API |
+| `version` | Version declarada del servicio FastAPI |
+| `indice_listo` | Indica si existe un indice vectorial persistido en disco |
+| `entorno` | Valor de la variable ENTORNO (desarrollo o produccion) |
+| `modelo` | Estado de clave API: configurado o sin clave |
+
+**Respuestas**
+
+| Estado | Significado |
+|--------|-------------|
+| 200 | Respuesta correcta. |
+
+**Ejemplos**
+
+#### E-11. Estado del servicio por el alias en español /salud
+
+`GET /salud` es un alias de `GET /health` y devuelve exactamente la misma respuesta. `/health` sigue siendo la ruta que usan el `HEALTHCHECK` del `Dockerfile` y `compose.yml`; `/salud` existe para quien sigue la rubrica (R7).
+
+*Se obtiene ejecutando el servicio con `RAG_SIMULADO=true` y sin `GEMINI_API_KEY` y sin `GOOGLE_API_KEY`.*
+
+```bash
+curl -s http://127.0.0.1:8000/salud
+```
+
+En Windows PowerShell (o con Python `httpx`):
+
+```powershell
+python -c "import httpx; r = httpx.request('GET', 'http://127.0.0.1:8000/salud'); print(r.status_code, r.json())"
+```
+
+Respuesta: estado **200**.
+
+```json
+{
+  "status": "ok",
+  "servicio": "Cotizador_Admin RAG API",
+  "version": "0.1.0",
+  "indice_listo": true,
+  "entorno": "desarrollo",
+  "modelo": "sin clave"
+}
+```
+
 ## POST /consultar
 
 Consultar instructivos de Cotizador_Admin.
@@ -140,6 +197,7 @@ Respuesta: estado **200**.
     "revisiones-y-ajustes.md"
   ],
   "tiempos_ms": {
+    "validacion_entrada": 0.0,
     "carga_indice": 0.0,
     "recuperacion": 0.0,
     "filtrado_seguridad": 0.0,
@@ -184,6 +242,7 @@ Respuesta: estado **200**.
     "descuentos-y-margen.md"
   ],
   "tiempos_ms": {
+    "validacion_entrada": 0.0,
     "carga_indice": 0.0,
     "recuperacion": 0.0,
     "filtrado_seguridad": 0.0,
@@ -228,6 +287,7 @@ Respuesta: estado **200**.
     "descuentos-y-margen.md"
   ],
   "tiempos_ms": {
+    "validacion_entrada": 0.0,
     "carga_indice": 0.0,
     "recuperacion": 0.0,
     "filtrado_seguridad": 0.0,
@@ -267,7 +327,9 @@ Respuesta: estado **200**.
   "bloqueado": true,
   "respuesta": "Consulta bloqueada por seguridad: se detecto un posible intento de inyeccion de prompt.",
   "fuentes": [],
-  "tiempos_ms": {},
+  "tiempos_ms": {
+    "validacion_entrada": 0.0
+  },
   "tiempo_total_ms": 0.0,
   "tokens": {
     "input_tokens": 0,
@@ -436,7 +498,7 @@ Todos los errores de la API devuelven la misma estructura JSON definida en `api/
 | HTTP | `codigo` | Significado | Que hacer |
 |------|----------|-------------|-----------|
 | 404 | `no_encontrado` | La ruta solicitada no existe en la API. | Verifica la URL contra esta referencia o `/docs`. |
-| 405 | `metodo_no_permitido` | El metodo HTTP no corresponde a la ruta. | Usa `GET` en `/health` y `POST` en `/consultar`. |
+| 405 | `metodo_no_permitido` | El metodo HTTP no corresponde a la ruta. | Usa `GET` en `/health` o `/salud` y `POST` en `/consultar`. |
 | 422 | `entrada_invalida` | El JSON no cumple las reglas de `ConsultaRequest`. | Revisa la lista `campos` y corrige los campos indicados. |
 | 500 | `error_interno` | Fallo inesperado no controlado dentro del servidor. | Revisa `logs/rag.jsonl` y reproduce con `herramientas/diagnostico.py`. |
 | 502 | `contrato_incumplido` | Un componente interno devolvio un formato invalido. | Inspecciona el logger `gate3_api` y valida `api/contratos.py`. |

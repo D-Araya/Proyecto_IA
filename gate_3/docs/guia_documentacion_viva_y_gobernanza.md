@@ -19,7 +19,7 @@ Este bloque resuelve dos problemas complementarios:
 
 | Artefacto | Tipo | Qué contiene y para qué sirve | Enlace |
 |---|---|---|---|
-| **Referencia viva de la API** | Documento `.md` generado | Contrato de `/health` y `/consultar`, campos, reglas, 10 ejemplos reales ejecutados y catálogo de errores. | [docs/api.md](api.md) |
+| **Referencia viva de la API** | Documento `.md` generado | Contrato de `/health`, `/salud` y `/consultar`, campos, reglas, 11 ejemplos reales ejecutados y catálogo de errores. | [docs/api.md](api.md) |
 | **Decisiones de arquitectura** | Documento `.md` normativo | 7 decisiones (`D-01`..`D-07`) con estado, contexto, decisión, alternativas descartadas y costo. | [docs/decisiones.md](decisiones.md) |
 | **Limitaciones conocidas** | Documento `.md` normativo | Inventario (`LIM-01`..`LIM-03`) vinculado a su origen en código, riesgo (`R-01`, `R-06`), efecto y decisión. | [docs/limitaciones.md](limitaciones.md) |
 | **README técnico** | Puerta de entrada | Resume `D-01`..`D-07`, lista `LIM-01`..`LIM-03`, enlaza los tres documentos y documenta los verificadores. | [README.md](../README.md) |
@@ -63,7 +63,7 @@ Cuando alguien llama a `Cotizador_Admin` por primera vez necesita seis respuesta
 5. **Compatibilidad Windows PowerShell (`python_de`):** además del comando `curl` para `bash`, genera una línea equivalente `python -c "import httpx; r = httpx.request(...)"` sin comillas simples envolviendo el JSON, evitando el fallo habitual de PowerShell donde `curl` es alias de `Invoke-WebRequest`.
 6. **Centinela `--comprobar`:** regenera el Markdown completo en memoria y lo compara exactamente contra [api.md](api.md). Si difieren (por un cambio en la API o una edición manual del `.md`), devuelve código `1`.
 
-### 3.3 Inventario de los 10 ejemplos ejecutados en `docs/api.md`
+### 3.3 Inventario de los 11 ejemplos ejecutados en `docs/api.md`
 
 | ID | Ruta | Estado HTTP | Qué ilustra en la práctica |
 |---|---|---|---|
@@ -77,6 +77,7 @@ Cuando alguien llama a `Cotizador_Admin` por primera vez necesita seis respuesta
 | `E-08` | `POST /consultar` | `422` | Campo extra `campo_extra` rechazado por `ConfigDict(extra="forbid")`. |
 | `E-09` | `GET /consultar` | `405` | Método HTTP no permitido normalizado por `api/errores.py` (`metodo_no_permitido`). |
 | `E-10` | `GET /ruta-inexistente` | `404` | Ruta inexistente normalizada bajo el mismo molde (`no_encontrado`). |
+| `E-11` | `GET /salud` | `200` | Alias en español de `/health` que pide la rúbrica (R7): devuelve el mismo cuerpo. |
 
 ---
 

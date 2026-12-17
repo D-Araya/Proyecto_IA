@@ -21,6 +21,18 @@ EJEMPLOS = [
         "entorno": {"RAG_SIMULADO": "true", "GEMINI_API_KEY": None, "GOOGLE_API_KEY": None},
     },
     {
+        "id": "E-11",
+        "titulo": "Estado del servicio por el alias en español /salud",
+        "explicacion": (
+            "`GET /salud` es un alias de `GET /health` y devuelve exactamente la misma "
+            "respuesta. `/health` sigue siendo la ruta que usan el `HEALTHCHECK` del "
+            "`Dockerfile` y `compose.yml`; `/salud` existe para quien sigue la rubrica (R7)."
+        ),
+        "metodo": "GET",
+        "ruta": "/salud",
+        "entorno": {"RAG_SIMULADO": "true", "GEMINI_API_KEY": None, "GOOGLE_API_KEY": None},
+    },
+    {
         "id": "E-02",
         "titulo": "Consulta valida de asesor sobre margen y piso duro",
         "explicacion": (

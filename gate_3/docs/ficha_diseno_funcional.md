@@ -30,7 +30,7 @@ Diagrama: docs/diagrama_arquitectura.png
 - Modelo: **Gemini** mediante API (`gemini-3.1-flash-lite` para generación y `models/gemini-embedding-001` para embeddings), con la clave API en el archivo `.env` fuera de la imagen.
 - Vector store: **Chroma** persistido en la carpeta `indice/` con metadatos de control de acceso (`asesor`/`admin`) y montado como volumen.
 - Orquestación: módulo **Orquestación** en Python que valida entrada/contexto en 3 capas contra inyección, filtra documentos por rol (`nivel_acceso`), arma la respuesta con citas `[archivo.md]` y registra trazas JSONL sin PII por `trace_id`.
-- Exposición: servicio **FastAPI** con endpoints HTTP/JSON (`/health` y `/consultar`).
+- Exposición: servicio **FastAPI** con endpoints HTTP/JSON (`/health`, su alias en español `/salud` y `/consultar`).
 - Empaquetado: contenedor **Docker** que empaqueta la aplicación y monta el índice persistido de `indice/` como volumen.
 
 ## 4. Criterios de aceptación

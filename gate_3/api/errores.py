@@ -7,9 +7,9 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 try:
-    from .contratos import ContratoIncumplido
+    from .contratos import ConsultaFallida, ContratoIncumplido
 except ImportError:
-    from contratos import ContratoIncumplido
+    from contratos import ConsultaFallida, ContratoIncumplido
 
 logger = logging.getLogger("gate3_api")
 
@@ -62,6 +62,29 @@ async def error_contrato(request, exc: ContratoIncumplido) -> JSONResponse:
     return error(502, "contrato_incumplido", "Un componente interno devolvio un formato inesperado.")
 
 
+FALLAS_DE_CONSULTA: dict[str, tuple[int, str, str]] = {
+    "servicio_externo": (
+        503,
+        "servicio_no_disponible",
+        "Google Gemini no respondio o rechazo la llamada. Intenta de nuevo en unos segundos.",
+    ),
+    "interno": (500, "error_interno", "Ocurrio un error inesperado."),
+}
+
+
+async def consulta_fallida(request, exc: ConsultaFallida) -> JSONResponse:
+    """503 si falló Gemini y 500 si falló el servicio; incluye trace_id para buscar el log."""
+    estado, codigo, mensaje = FALLAS_DE_CONSULTA[exc.origen]
+    logger.error(
+        "consulta fallida en %s %s: origen=%s trace_id=%s",
+        request.method,
+        request.url.path,
+        exc.origen,
+        exc.trace_id,
+    )
+    return error(estado, codigo, mensaje, trace_id=exc.trace_id)
+
+
 async def error_interno(request, exc: Exception) -> JSONResponse:
     """Registra el tipo de error internamente y responde mensaje genérico seguro (500)."""
     logger.error(
@@ -78,4 +101,5 @@ def registrar(app) -> None:
     app.add_exception_handler(StarletteHTTPException, error_http)
     app.add_exception_handler(RequestValidationError, entrada_invalida)
     app.add_exception_handler(ContratoIncumplido, error_contrato)
+    app.add_exception_handler(ConsultaFallida, consulta_fallida)
     app.add_exception_handler(Exception, error_interno)

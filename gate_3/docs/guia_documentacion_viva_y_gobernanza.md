@@ -50,9 +50,9 @@ Cuando alguien llama a `Cotizador_Admin` por primera vez necesita seis respuesta
 | 1. **¿Qué hace?** | Resumen de dominio (`summary` y `description`). | OpenAPI de [api/main.py](../api/main.py) |
 | 2. **¿Cómo se llama?** | Método HTTP y ruta exacta (`GET /health`, `POST /consultar`). | OpenAPI de [api/main.py](../api/main.py) |
 | 3. **¿Qué recibe?** | Campos de `ConsultaRequest` y reglas (`3 a 500 caracteres`, enum `asesor`/`admin`, `extra="forbid"`). | OpenAPI de [api/esquemas.py](../api/esquemas.py) |
-| 4. **¿Qué devuelve?** | Campos de `HealthResponse`, `ConsultaResponse`, `TokensUso` y estados `200`, `422`, `502`. | OpenAPI de [api/esquemas.py](../api/esquemas.py) |
+| 4. **¿Qué devuelve?** | Campos de `HealthResponse`, `ConsultaResponse`, `TokensUso` y estados `200`, `422`, `500`, `502`, `503`. | OpenAPI de [api/esquemas.py](../api/esquemas.py) |
 | 5. **¿Cómo se ve?** | Comandos `curl` y `httpx` + respuesta JSON real producida por el servicio. | Ejecución de [api/ejemplos_api.py](../api/ejemplos_api.py) |
-| 6. **¿Qué hago si falla?** | Esquema `ErrorRespuesta` (`codigo`, `mensaje`, `campos`), catálogo `404`/`405`/`422`/`500`/`502` y ejemplos reales de error. | OpenAPI + ejecución de `E-06`..`E-10` |
+| 6. **¿Qué hago si falla?** | Esquema `ErrorRespuesta` (`codigo`, `mensaje`, `campos`, `trace_id`), catálogo `404`/`405`/`422`/`500`/`502`/`503` y ejemplos reales de error. | OpenAPI + ejecución de `E-06`..`E-10` |
 
 ### 3.2 Cómo funciona `api/generar_api_md.py` por dentro
 
@@ -98,6 +98,7 @@ No toda preferencia trivial merece un registro; se documentan las elecciones que
 | `D-05` | Contratos Pydantic estrictos y observabilidad sin PII | `extra="forbid"`, `exigir()` (`502`), molde único en `api/errores.py` y hashes SHA-256 en logs. | Ejemplo `E-06` en [api.md](api.md) |
 | `D-06` | Documentación de la API generada y verificada | [api.md](api.md) se genera con [api/generar_api_md.py](../api/generar_api_md.py) y se vigila con `--comprobar`. | [api.md](api.md) |
 | `D-07` | Parámetros del RAG (`chunk_size=600`, `k=4`) y cadena LCEL | `RecursiveCharacterTextSplitter(600, 80)`, `k=4`, `ChatPromptTemplate \| modelo` con Gemini (`temperature=0`). | [src/indexar.py](../src/indexar.py), [src/servicio_rag.py](../src/servicio_rag.py) |
+| `D-09` | Fallas de Gemini con `503` y `trace_id` | `origen_del_error()` separa fallas de Gemini (`503 servicio_no_disponible`) de fallos propios (`500 error_interno`); `502` queda para contratos rotos. | [tests/parciales/test_fallas_gemini.py](../tests/parciales/test_fallas_gemini.py) |
 
 ### 4.2 Trazabilidad de limitaciones conocidas (`docs/limitaciones.md`)
 

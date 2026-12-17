@@ -71,3 +71,7 @@ class ErrorRespuesta(BaseModel):
         default=None,
         description="Lista opcional de campos invalidos (presente en errores 422)",
     )
+    trace_id: str | None = Field(
+        default=None,
+        description="Identificador de la consulta en logs/rag.jsonl (presente en errores 500 y 503 de /consultar)",
+    )

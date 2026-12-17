@@ -155,6 +155,8 @@ Si escribieras `DocumentoContrato(**valor)`, tendrías dos limitaciones:
      ```
      (**seguro para el usuario**: no expone trazas internas ni PII).
 
+**El `502` es solo para contratos rotos (D-09).** Si lo que falla es Google Gemini (tiempo agotado, conexión cortada, cuota o clave rechazada), `responder_consulta()` no relanza la excepción: la clasifica con `origen_del_error()` y devuelve un resultado con `error: "servicio_externo"`, que `ResultadoRAGContrato` acepta. `api/main.py` lo convierte en `ConsultaFallida` y `api/errores.py` responde `503 servicio_no_disponible`. Un fallo propio del servicio (`error: "interno"`) responde `500 error_interno`. Los dos traen `trace_id`. Antes de D-09, ese campo `error` no estaba en el contrato, y una falla de Gemini terminaba en `502 contrato_incumplido`, que culpaba al contrato equivocado.
+
 ---
 
 ## 6. Por qué los contratos potencian las pruebas parciales (`tests/parciales/test_parciales.py`)

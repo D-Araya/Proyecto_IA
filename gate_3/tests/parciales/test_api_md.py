@@ -121,7 +121,9 @@ def test_main_se_niega_a_escribir_si_falta_ejemplo(tmp_path, monkeypatch):
 def test_openapi_declara_error_respuesta_y_ejemplos_completos():
     spec = g.app.openapi()
     post_resps = spec["paths"]["/consultar"]["post"]["responses"]
-    assert "422" in post_resps and "502" in post_resps
+    assert {"422", "500", "502", "503"} <= set(post_resps)
+    catalogo = {codigo for codigo, *_ in g.CATALOGO_ERRORES}
+    assert {"500", "502", "503"} <= catalogo
     assert "ErrorRespuesta" in spec["components"]["schemas"]
     for ej in g.EJEMPLOS:
         for campo in ("id", "titulo", "explicacion", "metodo", "ruta"):

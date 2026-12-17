@@ -164,7 +164,9 @@ Ejecuta el pipeline RAG seguro según el rol solicitado y retorna citas y métri
 |--------|-------------|
 | 200 | Respuesta correcta. |
 | 422 | Entrada invalida. |
+| 500 | Fallo interno del servicio; trae trace_id para buscarlo en el log. |
 | 502 | Un componente interno incumplio su contrato. |
+| 503 | Google Gemini no respondio o rechazo la llamada; trae trace_id. |
 
 **Ejemplos**
 
@@ -492,6 +494,7 @@ Todos los errores de la API devuelven la misma estructura JSON definida en `api/
 | `codigo` | Codigo estable del error (entrada_invalida, no_encontrado, etc.) |
 | `mensaje` | Descripcion legible del error sin exponer secretos ni PII |
 | `campos` | Lista opcional de campos invalidos (presente en errores 422) |
+| `trace_id` | Identificador de la consulta en logs/rag.jsonl (presente en errores 500 y 503 de /consultar) |
 
 ### Catalogo de codigos de error
 
@@ -500,5 +503,6 @@ Todos los errores de la API devuelven la misma estructura JSON definida en `api/
 | 404 | `no_encontrado` | La ruta solicitada no existe en la API. | Verifica la URL contra esta referencia o `/docs`. |
 | 405 | `metodo_no_permitido` | El metodo HTTP no corresponde a la ruta. | Usa `GET` en `/health` o `/salud` y `POST` en `/consultar`. |
 | 422 | `entrada_invalida` | El JSON no cumple las reglas de `ConsultaRequest`. | Revisa la lista `campos` y corrige los campos indicados. |
-| 500 | `error_interno` | Fallo inesperado no controlado dentro del servidor. | Revisa `logs/rag.jsonl` y reproduce con `herramientas/diagnostico.py`. |
+| 500 | `error_interno` | Fallo inesperado dentro del servidor; en `/consultar` trae `trace_id`. | Busca el `trace_id` en `logs/rag.jsonl` y reproduce con `herramientas/diagnostico.py`. |
 | 502 | `contrato_incumplido` | Un componente interno devolvio un formato invalido. | Inspecciona el logger `gate3_api` y valida `api/contratos.py`. |
+| 503 | `servicio_no_disponible` | Google Gemini no respondio a tiempo o rechazo la llamada (red, cuota o clave). | Reintenta en unos segundos; busca el `trace_id` en `logs/rag.jsonl` (evento `error_pipeline`, campo `tipo_error`). |

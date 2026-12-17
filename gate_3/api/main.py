@@ -10,7 +10,7 @@ if str(RUTA_GATE_3) not in sys.path:
     sys.path.insert(0, str(RUTA_GATE_3))
 
 try:
-    from .contratos import ResultadoRAGContrato, exigir
+    from .contratos import ConsultaFallida, ResultadoRAGContrato, exigir
     from .errores import registrar
     from .esquemas import (
         ConsultaRequest,
@@ -20,7 +20,7 @@ try:
         TokensUso,
     )
 except ImportError:
-    from contratos import ResultadoRAGContrato, exigir
+    from contratos import ConsultaFallida, ResultadoRAGContrato, exigir
     from errores import registrar
     from esquemas import (
         ConsultaRequest,
@@ -48,7 +48,9 @@ registrar(app)
 
 ERRORES_CONSULTA = {
     422: {"model": ErrorRespuesta, "description": "Entrada invalida."},
+    500: {"model": ErrorRespuesta, "description": "Fallo interno del servicio; trae trace_id para buscarlo en el log."},
     502: {"model": ErrorRespuesta, "description": "Un componente interno incumplio su contrato."},
+    503: {"model": ErrorRespuesta, "description": "Google Gemini no respondio o rechazo la llamada; trae trace_id."},
 }
 
 
@@ -101,6 +103,8 @@ def consultar(datos: ConsultaRequest) -> ConsultaResponse:
         simulado=modo_simulado(),
     )
     exigir(ResultadoRAGContrato, resultado, "servicio_rag.responder_consulta")
+    if resultado.get("error"):
+        raise ConsultaFallida(resultado["error"], resultado["trace_id"])
     tokens = resultado["tokens"]
     return ConsultaResponse(
         trace_id=resultado["trace_id"],

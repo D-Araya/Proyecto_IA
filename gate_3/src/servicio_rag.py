@@ -8,10 +8,18 @@ import sys
 from typing import Any
 
 from dotenv import load_dotenv
+from google.genai.errors import APIError as ErrorApiGenai
+import httpx
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_google_genai import ChatGoogleGenerativeAI
+
+try:
+    # Base de los errores que el chat y los embeddings de LangChain lanzan al fallar Gemini.
+    from langchain_google_genai._common import GoogleGenerativeAIError
+except ImportError:  # el módulo es privado: si cambia de lugar, se cubre por su causa
+    GoogleGenerativeAIError = ErrorApiGenai
 
 try:
     from .fundamentacion import problemas_de_respaldo
@@ -190,6 +198,31 @@ def _recuperar_con_rol(vectorstore, pregunta: str, rol: str, k: int) -> list[Doc
 
 
 TOKENS_EN_CERO = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+
+# Fallas de Google Gemini (chat o embeddings): red, tiempo agotado o rechazo de la API.
+ERRORES_SERVICIO_EXTERNO = (
+    httpx.HTTPError,
+    TimeoutError,
+    ConnectionError,
+    ErrorApiGenai,
+    GoogleGenerativeAIError,
+)
+
+
+def origen_del_error(exc: BaseException) -> str:
+    """Clasifica una excepción del pipeline: ``servicio_externo`` (Gemini) o ``interno``.
+
+    Recorre la cadena de causas (``raise ... from``) porque LangChain envuelve los
+    errores del SDK de Google en sus propias excepciones.
+    """
+    actual: BaseException | None = exc
+    vistos = 0
+    while actual is not None and vistos < 10:
+        if isinstance(actual, ERRORES_SERVICIO_EXTERNO):
+            return "servicio_externo"
+        actual = actual.__cause__
+        vistos += 1
+    return "interno"
 
 
 def registrar_cierre(
@@ -426,17 +459,19 @@ def responder_consulta(
         raise
 
     except Exception as exc:
+        origen = origen_del_error(exc)
         registrar_evento(
             auditoria,
             "error_pipeline",
             nivel=logging.ERROR,
             tipo_error=type(exc).__name__,
+            origen=origen,
         )
         registrar_cierre(auditoria, pregunta, rol, "error", tiempos_ms)
         return {
             "trace_id": trace_id,
             "bloqueado": False,
-            "error": type(exc).__name__,
+            "error": origen,
             "respuesta": "Ocurrio un error controlado al procesar la consulta.",
             "fuentes": [],
             "tiempos_ms": tiempos_ms,

@@ -118,7 +118,7 @@ Para ejecutar todas las pruebas unitarias offline (sin red, sin Docker ni consum
 python -m pytest -q
 ```
 
-Las pruebas en `tests/` cubren contratos entre etapas (`api/contratos.py`), integridad de los 7 manuales de `corpus/`, seguridad en tres capas y RBAC (`tests/parciales/test_seguridad.py`), reglas de fundamentación (`tests/parciales/test_fundamentacion.py`), indexación sin duplicados y búsqueda de prueba por rol (`tests/parciales/test_indexacion.py`), la línea única `consulta_completada` del registro JSONL en cada tipo de salida (`tests/parciales/test_observabilidad.py`), validadores de ejecución y matriz (`tests/auditoria/`), generador de referencia API (`tests/parciales/test_api_md.py`), y verificadores de README y decisiones (`tests/parciales/test_readme.py`, `tests/parciales/test_decisiones.py`).
+Las pruebas en `tests/` cubren contratos entre etapas (`api/contratos.py`), integridad de los 7 manuales de `corpus/`, seguridad en tres capas y RBAC (`tests/parciales/test_seguridad.py`), reglas de fundamentación (`tests/parciales/test_fundamentacion.py`), indexación sin duplicados y búsqueda de prueba por rol (`tests/parciales/test_indexacion.py`), la línea única `consulta_completada` del registro JSONL en cada tipo de salida (`tests/parciales/test_observabilidad.py`), las respuestas `503` y `500` cuando falla Gemini o el propio servicio (`tests/parciales/test_fallas_gemini.py`), validadores de ejecución y matriz (`tests/auditoria/`), generador de referencia API (`tests/parciales/test_api_md.py`), y verificadores de README y decisiones (`tests/parciales/test_readme.py`, `tests/parciales/test_decisiones.py`).
 
 Las pruebas no escriben en `logs/rag.jsonl`: `tests/conftest.py` redirige el registro a un archivo temporal en cada prueba. Así no se mezclan con las líneas que escribe el contenedor `api` por el volumen `./logs`.
 
@@ -141,13 +141,13 @@ Las pruebas no escriben en `logs/rag.jsonl`: `tests/conftest.py` redirige el reg
 ## Arquitectura y flujo de una consulta
 
 - **Diagrama de arquitectura:** [docs/diagrama_arquitectura.png](docs/diagrama_arquitectura.png) muestra los componentes (cliente, FastAPI, orquestación, Chroma, Gemini, logs, `.env` y volumen `indice/`) y la frontera del contenedor.
-- **Diagrama de flujo de una consulta:** [docs/diagrama_flujo_consulta.png](docs/diagrama_flujo_consulta.png) sigue una petición `POST /consultar` paso a paso, con la etapa de `tiempos_ms` de cada paso, sus salidas tempranas y el `estado` que cada salida deja en la línea `consulta_completada`. La fuente editable es [docs/diagrama_flujo_consulta.html](docs/diagrama_flujo_consulta.html); el comando para regenerar la imagen está al inicio de ese archivo. El detalle de cada contrato (`ConsultaRequest`, `exigir()` y `ConsultaResponse`) está en [docs/diagrama_contratos.png](docs/diagrama_contratos.png). Resumen de los pasos:
+- **Diagrama de flujo de una consulta:** [docs/diagrama_flujo_consulta.png](docs/diagrama_flujo_consulta.png) sigue una petición `POST /consultar` paso a paso, con la etapa de `tiempos_ms` de cada paso, sus salidas tempranas y el `estado` que cada salida deja en la línea `consulta_completada`. El detalle de cada contrato (`ConsultaRequest`, `exigir()` y `ConsultaResponse`) está en [docs/diagrama_contratos.png](docs/diagrama_contratos.png). Resumen de los pasos:
   1. FastAPI valida el JSON con `ConsultaRequest` (si falla: `422 entrada_invalida`).
   2. `validar_pregunta()` busca patrones de inyección (si encuentra uno: respuesta bloqueada, sin llamar al LLM).
   3. Chroma recupera `k=4` chunks con `nivel_acceso <= rol` y `exigir()` comprueba su forma.
   4. `filtrar_documentos_por_rol()` y `filtrar_documentos_sospechosos()` quitan lo no autorizado o con órdenes inyectadas (si no queda nada: respuesta sin contexto, sin llamar al LLM).
   5. La cadena LCEL `PROMPT_TEMPLATE | modelo` genera la respuesta citando `[archivo.md]` y `exigir()` comprueba el mensaje del modelo.
-  6. `src/fundamentacion.py` revisa que cifras y fuentes estén en los chunks, se escribe la línea `consulta_completada` en `logs/rag.jsonl` y la API devuelve `ConsultaResponse` (si un contrato interno falla: `502 contrato_incumplido`).
+  6. `src/fundamentacion.py` revisa que cifras y fuentes estén en los chunks, se escribe la línea `consulta_completada` en `logs/rag.jsonl` y la API devuelve `ConsultaResponse`. Si un contrato interno falla, responde `502 contrato_incumplido`. Si Gemini no responde o rechaza la llamada, `503 servicio_no_disponible`, y ante un fallo propio del servicio, `500 error_interno`; estos dos errores traen el `trace_id` de la consulta (D-09).
 
 ![Flujo de una consulta POST /consultar: camino normal a la izquierda; salidas tempranas y errores a la derecha](docs/diagrama_flujo_consulta.png)
 
@@ -165,6 +165,7 @@ El detalle de cada decisión, con su contexto, alternativas descartadas y costo,
 - **Documentación de la API generada y verificada (D-06).** `docs/api.md` se genera ejecutando ejemplos reales contra el servicio mediante `api/generar_api_md.py` y se comprueba automáticamente.
 - **Parámetros RAG y cadena LCEL con Gemini (D-07).** `src/indexar.py` usa `chunk_size=600` (`chunk_overlap=80`) para no partir tablas operativas y `src/servicio_rag.py` recupera `k=4` fragmentos (`gemini-embedding-001`) encadenando `ChatPromptTemplate | modelo` (`gemini-3.1-flash-lite`, `temperature=0`).
 - **RAG + cadena LCEL, sin agente (D-08).** De las 3 técnicas de la rúbrica se usan RAG (indexación en Chroma, recuperación filtrada por rol y respuesta con ese contexto) y la cadena LCEL `PROMPT_TEMPLATE | modelo`. No se usa agente porque toda consulta sigue el mismo camino fijo y dejar que el modelo elija herramientas podría saltarse los filtros de seguridad y sumaría llamadas al LLM.
+- **Fallas de Gemini con `503` y `trace_id` (D-09).** Si Gemini no responde a tiempo, corta la conexión o rechaza la llamada (al generar o al calcular el embedding de la pregunta), `/consultar` responde `503 servicio_no_disponible`; un fallo propio del servicio responde `500 error_interno`. Los dos traen `trace_id` para buscar la consulta en `logs/rag.jsonl`. Antes, ambos casos terminaban en `502 contrato_incumplido`.
 
 ---
 
@@ -187,7 +188,7 @@ gate_3/
 │   ├── cliente_externo.py       # Batería HTTP automatizada (httpx)
 │   ├── contratos.py             # Contratos Pydantic y exigir() entre etapas
 │   ├── ejemplos_api.py          # Peticiones reales usadas para generar docs/api.md
-│   ├── errores.py               # Manejadores globales 404, 405, 422, 500 y 502 sin PII
+│   ├── errores.py               # Manejadores globales 404, 405, 422, 500, 502 y 503 sin PII
 │   ├── esquemas.py              # Esquemas ConsultaRequest, ConsultaResponse, HealthResponse y ErrorRespuesta
 │   ├── generar_api_md.py        # Generador y comprobador vivo de docs/api.md
 │   └── main.py                  # Endpoints GET /health, GET /salud (alias) y POST /consultar
@@ -251,5 +252,6 @@ gate_3/
 | `address already in use` o puerto `8000` / `8080` ocupado | Ya hay un `uvicorn` local o un contenedor previo usando el puerto | Detén `uvicorn` con `Ctrl+C`, ejecuta `docker compose down`, o cambia el puerto de la izquierda en `compose.yml`. |
 | `open //./pipe/dockerDesktopLinuxEngine` | Docker Desktop está cerrado | Abre Docker Desktop, espera a que esté en ejecución y reintenta `docker compose up -d --build`. |
 | `"modelo": "sin clave"` en `GET /health` | Falta `.env` o las claves API están vacías | Para modo simulado es el comportamiento esperado; para modo real completa `.env` y reinicia el servicio. |
+| `503 servicio_no_disponible` en `/consultar` | Google Gemini no respondió en 30 s, cortó la conexión, aplicó cuota o rechazó la clave | Reintenta en unos segundos. Si se repite, busca el `trace_id` de la respuesta en `logs/rag.jsonl`: el evento `error_pipeline` dice el `tipo_error` (por ejemplo `ReadTimeout` o `ClientError`). Revisa la clave en `.env` y la cuota del proyecto en Google AI Studio. |
 | `502 api_no_disponible` en `interfaz` | `API_URL` no apunta al servicio de Compose o `api` no está lista | Verifica `API_URL` en `compose.yml` y que `api` aparezca `healthy` en `docker compose ps`. |
 | `x509: certificate signed by unknown authority` o fallos de red local | Proxy o VPN corporativa interceptando HTTPS o llamadas a loopback | Configura `NO_PROXY` con `127.0.0.1,localhost` o desconecta temporalmente la VPN durante el `build`. |

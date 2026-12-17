@@ -1,12 +1,21 @@
 """Contratos de integración entre componentes del servicio RAG (Bloque 39)."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 
 class ContratoIncumplido(Exception):
     """Se lanza cuando la salida de un componente no cumple el molde esperado."""
+
+
+class ConsultaFallida(Exception):
+    """El pipeline terminó en error controlado; ``origen`` dice si fue Gemini o un fallo propio."""
+
+    def __init__(self, origen: str, trace_id: str):
+        super().__init__(f"consulta {trace_id} fallida por error {origen}")
+        self.origen = origen
+        self.trace_id = trace_id
 
 
 class MetadataDocumentoContrato(BaseModel):
@@ -59,6 +68,7 @@ class ResultadoRAGContrato(BaseModel):
     tokens: TokensContrato
     costo_usd: float = Field(ge=0)
     auditoria: list[dict[str, Any]]
+    error: Literal["servicio_externo", "interno"] | None = None
 
 
 def exigir(tipo: Any, valor: Any, componente: str) -> None:

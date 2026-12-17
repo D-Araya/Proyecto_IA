@@ -146,6 +146,9 @@ Aísla cada componente usando `FakeVectorStore` (en memoria) y `ModeloSimuladoCi
 - `test_5_api_fast_api_contratos_y_error_502`: usa `TestClient(app)` para comprobar `/health` (`200`), entrada vacía (`422 entrada_invalida`) y simulación con `monkeypatch` de un retorno corrupto de `responder_consulta` para confirmar que FastAPI responde **`502 contrato_incumplido`**.
 - `test_6_inyeccion_detecta_tildes_compuestas_y_sueltas`: prueba de regresión del Bloque 42 (`MP-06`) para confirmar que tildes compuestas (`\u00fa`) y sueltas (`u\u0301`) disparan el mismo bloqueo.
 
+#### A2. [`tests/parciales/test_fallas_gemini.py`](../tests/parciales/test_fallas_gemini.py) (15 pruebas — D-09)
+Lanza las excepciones reales de `httpx`, `google-genai` y `langchain-google-genai` desde un modelo o un índice de prueba y comprueba que `POST /consultar` responda `503 servicio_no_disponible` con `trace_id` cuando falla Gemini (al generar o al calcular el embedding), `500 error_interno` ante un fallo propio, y que el detalle de la excepción no salga en la respuesta ni en el log.
+
 #### B. [`tests/auditoria/test_matriz.py`](../tests/auditoria/test_matriz.py) (6 pruebas — Bloque 42)
 Prueba las reglas del propio ejecutor `ejecutar_matriz.py`:
 - `test_cumple_cuando_estado_y_contenido_coinciden`

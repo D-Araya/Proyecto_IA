@@ -183,12 +183,13 @@
 </div>
 
 <div class="caja error" style="left:1120px; top:1132px; width:520px; height:198px;">
-  <h3><span class="http">502</span> · contrato_incumplido</h3>
+  <h3>Errores de la consulta</h3>
   <ul>
-    <li>Falla un <code>exigir()</code> (pasos 4, 6 o 9) → <span class="mono">estado=contrato_incumplido</span></li>
-    <li>Otra excepción, p. ej. Gemini no responde → <span class="mono">estado=error</span>; hoy también termina en 502 al no pasar el contrato del paso 9</li>
+    <li><span class="http">503</span> <code>servicio_no_disponible</code>: Gemini no responde, corta o rechaza (pasos 4 y 6) → <span class="mono">estado=error</span></li>
+    <li><span class="http">500</span> <code>error_interno</code>: fallo propio del servicio → <span class="mono">estado=error</span></li>
+    <li><span class="http">502</span> <code>contrato_incumplido</code>: falla un <code>exigir()</code> (pasos 4, 6 o 9) → <span class="mono">estado=contrato_incumplido</span></li>
   </ul>
-  <p class="ruta">Al cliente solo le llega <code>codigo</code> y <code>mensaje</code>; el detalle queda en el log.</p>
+  <p class="ruta">503 y 500 traen <code>trace_id</code>; el detalle queda en el log (D-09).</p>
 </div>
 
 <!-- 7. Fundamentación -->
@@ -238,7 +239,7 @@
   <div><span class="exigir" style="margin:0">exigir()</span>&nbsp; contrato interno</div>
   <div><span class="etapa" style="margin:0">etapa</span>&nbsp; clave en tiempos_ms</div>
 </div>
-<div class="pie">Fuente: src/servicio_rag.py (responder_consulta), api/main.py, api/errores.py · el 502 ante un error del LLM se midió con un modelo que lanza una excepción.</div>
+<div class="pie">Fuente: src/servicio_rag.py (responder_consulta), api/main.py, api/errores.py · 503 y 500 comprobados en tests/parciales/test_fallas_gemini.py con las excepciones reales de httpx y del SDK de Google.</div>
 
 </body>
 </html>

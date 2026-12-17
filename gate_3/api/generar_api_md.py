@@ -35,8 +35,9 @@ CATALOGO_ERRORES = [
     ("404", "no_encontrado", "La ruta solicitada no existe en la API.", "Verifica la URL contra esta referencia o `/docs`."),
     ("405", "metodo_no_permitido", "El metodo HTTP no corresponde a la ruta.", "Usa `GET` en `/health` o `/salud` y `POST` en `/consultar`."),
     ("422", "entrada_invalida", "El JSON no cumple las reglas de `ConsultaRequest`.", "Revisa la lista `campos` y corrige los campos indicados."),
-    ("500", "error_interno", "Fallo inesperado no controlado dentro del servidor.", "Revisa `logs/rag.jsonl` y reproduce con `herramientas/diagnostico.py`."),
+    ("500", "error_interno", "Fallo inesperado dentro del servidor; en `/consultar` trae `trace_id`.", "Busca el `trace_id` en `logs/rag.jsonl` y reproduce con `herramientas/diagnostico.py`."),
     ("502", "contrato_incumplido", "Un componente interno devolvio un formato invalido.", "Inspecciona el logger `gate3_api` y valida `api/contratos.py`."),
+    ("503", "servicio_no_disponible", "Google Gemini no respondio a tiempo o rechazo la llamada (red, cuota o clave).", "Reintenta en unos segundos; busca el `trace_id` en `logs/rag.jsonl` (evento `error_pipeline`, campo `tipo_error`)."),
 ]
 
 

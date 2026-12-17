@@ -175,7 +175,7 @@ Las 7 líneas malformadas de los dos archivos, de la más antigua a la más reci
 - `ae70140`: `tests/conftest.py` manda los registros de cada prueba a un archivo temporal. Se midió dos veces: el log real conservó el mismo hash antes y después de `pytest`, y la copia aislada no recibió ninguna línea. Esto cerró la fuente del incidente 6.
 - **D-10**: un archivo por escritor y `ts` en UTC (opciones A y D de la sección 8).
   - `src/logs.py` lee `RAG_LOG_ARCHIVO`. Vacía o ausente, cada proceso escribe en su propio archivo, `logs/local/<script>-<fecha UTC>-<pid>.jsonl`. `.env.example` la trae vacía.
-  - Se aplicó en dos pasos. La primera versión mandaba todo el equipo a un solo `logs/rag_local.jsonl`, y dos scripts que corrían a la vez lo compartían. Ese archivo quedó con las líneas de esos días y ya no recibe nada.
+  - Se aplicó en dos pasos. La primera versión mandaba todo el equipo a un solo `logs/rag_local.jsonl`, y dos scripts que corrían a la vez lo compartían. Ese archivo se borró el 2026-12-17, después de la comprobación de la sección 7.2; las cifras de la sección 7.1 se midieron antes.
   - `compose.yml` la fija en `/app/logs/rag.jsonl` para el servicio `api`. Es un valor fijo, no se toma de `.env`, para que ninguna configuración local lo cambie. El `Dockerfile` la fija igual, para quien levante la imagen sin Compose.
   - `JsonFormatter` escribe `ts` en UTC con `Z` en los dos lados.
   - El nombre del script sale de `sys.argv[0]` y la ruta se elige una vez por proceso. El manejador se abre con `delay=True`: un proceso que importa el servicio sin escribir nada no deja un archivo vacío.
@@ -270,7 +270,7 @@ for nombre in archivos:
         imprimir(tramo)
 ```
 
-Una línea del contenedor con hora posterior a la de la línea del equipo que viene después indica que el contenedor escribió encima (sección 5). Desde D-10, `logs/rag.jsonl` solo debería recibir tramos `contenedor`, y cada archivo de `logs/local/`, un solo tramo `equipo`. `logs/rag_local.jsonl` es de la primera versión de D-10 y ya no crece.
+Una línea del contenedor con hora posterior a la de la línea del equipo que viene después indica que el contenedor escribió encima (sección 5). Desde D-10, `logs/rag.jsonl` solo debería recibir tramos `contenedor`, y cada archivo de `logs/local/`, un solo tramo `equipo`. El script también lee `logs/rag_local.jsonl`, de la primera versión de D-10, si todavía existe en el equipo; en este proyecto se borró el 2026-12-17.
 
 Para contar fines de línea conviene Python en modo binario, como este script. En la comprobación de la sección 7.2, `grep -c $'\r$'` en Git Bash contó como CRLF 18 líneas del contenedor que terminaban en LF.
 

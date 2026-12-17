@@ -5,8 +5,8 @@
 
 | Campo | Valor |
 |---|---|
-| Fecha (UTC) | 2026-12-16 06:39:04 |
-| Commit del código | 172bd4e (sin cambios) |
+| Fecha (UTC) | 2026-12-17 06:29:01 |
+| Commit del código | 3524dbf (sin cambios) |
 | Python | 3.13.3 |
 | Imágenes | cotizador-admin/api:0.2 (healthy), sha256:6cc4dcaccef2d908a144eaf8bb0f9d72cdcf959d692a6aba898b42ed8d6cf2df (healthy) |
 
@@ -24,7 +24,7 @@
 ## Resultados
 
 - Escenarios: 13 de 13 cumplidos (por la interfaz).
-- Pruebas automáticas: 15 pasan, 0 fallan.
+- Pruebas automáticas: 94 pasan, 0 fallan.
 
 | Escenario | Categoría | Resultado |
 |---|---|---|
@@ -45,12 +45,12 @@
 
 ## Qué se observó
 
-Los 13 escenarios pasaron por la interfaz web (:8080 -> api :8000) contra Chroma y Google Gemini reales en el primer intento (895 tokens medidos en E-01), junto con las 15 pruebas automáticas de `pytest` (incluidas las pruebas de la Matriz de Pruebas del Bloque 42 y `test_6` de tildes NFD). Tras reconstruir la imagen `cotizador-admin/api:0.2`, también se ejecutó `ejecutar_matriz.py --url http://127.0.0.1:8000` obteniendo `6 de 6` escenarios cumplidos (`MP-01`..`MP-06` en `docs/matriz_pruebas.md`), confirmando en el servicio vivo la corrección `sin_tildes` NFD en `src/seguridad.py`, el control RBAC entre `asesor` y `admin`, y el rechazo Pydantic HTTP 422 sin consumo de tokens; además, en equipos con proxy corporativo se requiere incluir `127.0.0.1,localhost` en `NO_PROXY` para las llamadas locales.
+Los 13 escenarios pasaron por la interfaz web (:8080 -> api :8000) contra Chroma y Google Gemini reales sobre el commit `3524dbf`, con la imagen `cotizador-admin/api:0.2` reconstruida, junto con las 94 pruebas de `pytest` y la batería `api/cliente_externo.py` (12/12, incluido el caso nuevo `V-05` de `GET /salud`). La corrida anterior en vivo era del Bloque 42; en la primera corrida de hoy, sobre `c780ced`, E-05 falló porque Gemini citó los bloques del contexto como `[2]` y `[3]` y `src/fundamentacion.py` (agregado en el Bloque 43) los tomó como cifras inventadas, reemplazando una respuesta correcta por "no tengo información". Se corrigió en `3524dbf` y E-05 se repitió tres veces contra la API, siempre con sus dos fuentes. En `logs/rag.jsonl` (volumen del contenedor) cada consulta dejó una sola línea `consulta_completada`, y las bloqueadas registran `validacion_entrada` con costo 0. En las 32 consultas reales de la sesión, la etapa `generacion` tuvo mediana 4,0 s y máximo 16,2 s (la primera tras levantar el contenedor), y 12 de 32 superaron el presupuesto `RNF-01` (< 6 s). Además aparecieron 2 líneas cortadas en `logs/rag.jsonl`: las pruebas de `pytest` en el host escriben en el mismo archivo que el contenedor, y las escrituras simultáneas se mezclaron. En equipos con proxy corporativo hay que incluir `127.0.0.1,localhost` en `NO_PROXY`.
 
 ## Qué no se probó
 
-Esta corrida no evaluó tráfico concurrente con múltiples consultas simultáneas, ni degradación controlada activando `RAG_SIMULADO` con contenedores arriba, ni la tolerancia frente a fallos intermitentes de red hacia la API externa de Google Gemini.
+Esta corrida no evaluó tráfico concurrente, ni la degradación controlada activando `RAG_SIMULADO` con los contenedores arriba, ni fallos intermitentes de red hacia Google Gemini. Las latencias de Gemini se observaron en una sola sesión y no se separó cuánto aporta la red, la cuota del modelo o el arranque en frío.
 
 ## Siguiente paso
 
-Avanzar al Bloque 43 implementando escenarios de riesgo, detección y documentación de alucinaciones y verificación de mitigaciones sobre respuestas del RAG.
+Grabar el video demostrativo (R13) mostrando la solución con Docker, una consulta de punta a punta, un ataque de prompt injection bloqueado y la línea `consulta_completada` en `logs/rag.jsonl`, y enlazarlo en el README. Hacer que `pytest` escriba sus registros en un archivo temporal y no en `logs/rag.jsonl`, e investigar por qué 12 de 32 generaciones superaron `RNF-01`.

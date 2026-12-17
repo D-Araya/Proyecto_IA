@@ -4,13 +4,15 @@ El contenedor ``api`` tiene ``logs/rag.jsonl`` abierto todo el tiempo y escribe 
 posición donde él cree que termina el archivo: si un script del equipo escribe en el
 mismo archivo, el contenedor le escribe encima. Por eso:
 
-- sin ``RAG_LOG_ARCHIVO``, el log va a ``logs/rag_local.jsonl``;
+- sin ``RAG_LOG_ARCHIVO``, cada proceso escribe en su propio archivo en ``logs/local/``
+  (si dos procesos del equipo compartieran archivo, al rotar uno borraría el respaldo del otro);
 - ``compose.yml`` y el ``Dockerfile`` fijan ``/app/logs/rag.jsonl`` para el contenedor;
 - ``ts`` va en UTC en los dos lados.
 """
 
 import json
 import logging
+import os
 from pathlib import Path
 import re
 import sys
@@ -25,16 +27,62 @@ if str(RUTA_GATE_3) not in sys.path:
 from src import logs
 
 
-def test_sin_variable_el_log_va_al_archivo_local(monkeypatch):
+def test_sin_variable_el_log_va_al_archivo_del_proceso(monkeypatch):
     monkeypatch.delenv("RAG_LOG_ARCHIVO", raising=False)
-    assert logs.archivo_log_por_defecto() == logs.CARPETA_LOGS / "rag_local.jsonl"
+    ruta = logs.archivo_log_por_defecto()
+    assert ruta.parent == logs.CARPETA_LOGS / "local"
+    assert re.fullmatch(rf"[A-Za-z0-9_-]+-\d{{8}}T\d{{6}}Z-{os.getpid()}\.jsonl", ruta.name)
+
+
+def test_el_archivo_del_proceso_no_cambia_durante_el_proceso(monkeypatch):
+    monkeypatch.delenv("RAG_LOG_ARCHIVO", raising=False)
+    primera = logs.archivo_log_por_defecto()
+    time.sleep(1.1)  # el nombre lleva la hora: no debe recalcularse en cada llamada
+    assert logs.archivo_log_por_defecto() == primera == logs.archivo_local_del_proceso()
+
+
+def test_otro_proceso_recibe_otro_archivo(monkeypatch):
+    """Un hijo creado con fork hereda el módulo, pero tiene otro pid: no comparte archivo."""
+    propio = logs.archivo_local_del_proceso()
+    monkeypatch.setattr(logs.os, "getpid", lambda: 4242424)
+    ajeno = logs.archivo_local_del_proceso()
+    assert ajeno != propio
+    assert ajeno.name.endswith("-4242424.jsonl")
+
+
+@pytest.mark.parametrize(
+    "argv0, esperado",
+    [
+        ("C:/x/gate_3/mitigaciones/verificar_mitigaciones.py", "verificar_mitigaciones"),
+        ("/venv/Lib/site-packages/pytest/__main__.py", "pytest"),
+        ("-c", "python"),
+        ("", "python"),
+        ("api/generar api (1).md.py", "generar_api_1_md"),
+    ],
+)
+def test_nombre_del_script(argv0, esperado):
+    assert logs.nombre_del_script(argv0) == esperado
+
+
+def test_importar_sin_registrar_no_crea_archivo(tmp_path):
+    """Con delay=True, configurar el logger no crea el archivo hasta la primera línea."""
+    destino = tmp_path / "vacio.jsonl"
+    log = logs.configurar_logger(nombre="prueba_sin_lineas", ruta_archivo=destino, emitir_consola=False)
+    try:
+        assert not destino.exists()
+        log.info("primera")
+        assert destino.exists()
+    finally:
+        for manejador in log.handlers:
+            manejador.close()
+        log.handlers = []
 
 
 @pytest.mark.parametrize("valor", ["", "   "])
 def test_variable_vacia_tambien_va_al_archivo_local(monkeypatch, valor):
     """`.env.example` trae RAG_LOG_ARCHIVO vacía: no debe mandar el log a ninguna otra parte."""
     monkeypatch.setenv("RAG_LOG_ARCHIVO", valor)
-    assert logs.archivo_log_por_defecto() == logs.ARCHIVO_LOG_LOCAL
+    assert logs.archivo_log_por_defecto() == logs.archivo_local_del_proceso()
 
 
 def test_variable_con_valor_manda_el_log_ahi(monkeypatch, tmp_path):
@@ -53,8 +101,10 @@ def test_variable_con_valor_manda_el_log_ahi(monkeypatch, tmp_path):
 
 
 def test_el_archivo_local_y_el_del_contenedor_son_distintos():
-    assert logs.ARCHIVO_LOG_LOCAL != logs.ARCHIVO_LOG_CONTENEDOR
-    assert logs.ARCHIVO_LOG_LOCAL.parent == logs.ARCHIVO_LOG_CONTENEDOR.parent == logs.CARPETA_LOGS
+    local = logs.archivo_local_del_proceso()
+    assert local != logs.ARCHIVO_LOG_CONTENEDOR
+    assert local.parent == logs.CARPETA_LOGS / "local"
+    assert logs.ARCHIVO_LOG_CONTENEDOR.parent == logs.CARPETA_LOGS
 
 
 def test_compose_fija_el_archivo_del_contenedor_sin_tomarlo_de_env():

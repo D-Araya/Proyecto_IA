@@ -8,6 +8,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
+import re
 import sys
 import time
 import uuid
@@ -16,19 +17,50 @@ from langchain_core.messages import AIMessage
 
 RUTA_GATE_3 = Path(__file__).resolve().parent.parent
 CARPETA_LOGS = RUTA_GATE_3 / "logs"
-# Un archivo por escritor (docs/incidentes_log_rag_jsonl.md): el contenedor ``api`` escribe
-# en ``rag.jsonl`` porque ``compose.yml`` y el ``Dockerfile`` fijan RAG_LOG_ARCHIVO; los
-# scripts que corren en el equipo, sin esa variable, escriben en ``rag_local.jsonl``. Si
-# compartieran archivo, el contenedor escribiría encima de las líneas del equipo.
+# Un archivo por escritor (D-10, docs/incidentes_log_rag_jsonl.md): el contenedor ``api``
+# escribe en ``rag.jsonl`` porque ``compose.yml`` y el ``Dockerfile`` fijan RAG_LOG_ARCHIVO.
+# Cada proceso que corre en el equipo, sin esa variable, escribe en su propio archivo dentro
+# de ``logs/local/``. Si dos escritores compartieran archivo, uno podría escribir encima del
+# otro (el contenedor) o borrarle el respaldo al rotar (dos procesos del equipo).
 VARIABLE_ARCHIVO_LOG = "RAG_LOG_ARCHIVO"
 ARCHIVO_LOG_CONTENEDOR = CARPETA_LOGS / "rag.jsonl"
-ARCHIVO_LOG_LOCAL = CARPETA_LOGS / "rag_local.jsonl"
+CARPETA_LOGS_LOCAL = CARPETA_LOGS / "local"
+_ARCHIVOS_LOCALES: dict[int, Path] = {}
+
+
+def nombre_del_script(argv0: str | None = None) -> str:
+    """Nombre corto del programa en ejecución, apto para un nombre de archivo.
+
+    ``python mitigaciones/verificar_mitigaciones.py`` da ``verificar_mitigaciones``;
+    ``python -m pytest`` da ``pytest``; ``python -c ...`` o una consola interactiva dan ``python``.
+    """
+    if argv0 is None:
+        argv0 = sys.argv[0] if sys.argv else ""
+    if argv0 in ("", "-", "-c"):
+        return "python"
+    ruta = Path(argv0)
+    nombre = ruta.parent.name if ruta.stem == "__main__" else ruta.stem
+    nombre = re.sub(r"[^A-Za-z0-9_-]+", "_", nombre).strip("_-")
+    return nombre or "python"
+
+
+def archivo_local_del_proceso() -> Path:
+    """``logs/local/<script>-<fecha UTC>-<pid>.jsonl``, fijo durante toda la vida del proceso.
+
+    Se guarda por ``pid``: un proceso hijo creado con ``fork`` hereda este módulo, pero
+    tiene otro ``pid`` y por eso recibe su propio archivo.
+    """
+    pid = os.getpid()
+    if pid not in _ARCHIVOS_LOCALES:
+        sello = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        _ARCHIVOS_LOCALES[pid] = CARPETA_LOGS_LOCAL / f"{nombre_del_script()}-{sello}-{pid}.jsonl"
+    return _ARCHIVOS_LOCALES[pid]
 
 
 def archivo_log_por_defecto() -> Path:
-    """Ruta del log: la de RAG_LOG_ARCHIVO si tiene valor; si no, ``logs/rag_local.jsonl``."""
+    """Ruta del log: la de RAG_LOG_ARCHIVO si tiene valor; si no, el archivo propio del proceso."""
     valor = (os.environ.get("RAG_LOG_ARCHIVO") or "").strip()
-    return Path(valor) if valor else ARCHIVO_LOG_LOCAL
+    return Path(valor) if valor else archivo_local_del_proceso()
 
 
 ARCHIVO_LOG_JSONL = archivo_log_por_defecto()
@@ -91,6 +123,7 @@ def configurar_logger(
         maxBytes=1_000_000,
         backupCount=3,
         encoding="utf-8",
+        delay=True,  # el archivo se crea al escribir la primera línea, no al importar
     )
     archivo_handler.setFormatter(JsonFormatter())
     log.addHandler(archivo_handler)

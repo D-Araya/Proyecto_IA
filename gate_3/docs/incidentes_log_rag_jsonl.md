@@ -6,7 +6,7 @@ Análisis del 2026-12-17. Explica qué procesos escribían en el log, por qué u
 
 ## 1. Resumen
 
-> **Estado: corregido con D-10** (sección 7). Desde ese cambio, el contenedor `api` es el único que escribe en `logs/rag.jsonl`, y los scripts que corren en el equipo escriben en `logs/rag_local.jsonl`. El campo `ts` va en UTC en los dos archivos. Las secciones 2 a 6 describen cómo era antes del cambio.
+> **Estado: corregido con D-10** (sección 7). Desde ese cambio, el contenedor `api` es el único que escribe en `logs/rag.jsonl`, y cada script que corre en el equipo escribe en su propio archivo de `logs/local/`, uno por proceso (`<script>-<fecha UTC>-<pid>.jsonl`). El campo `ts` va en UTC en todos. Las secciones 2 a 6 describen cómo era antes del cambio.
 
 - `logs/rag.jsonl` lo escribían **dos lados a la vez**: el contenedor `api`, que lo ve como `/app/logs/rag.jsonl` a través del volumen `./logs:/app/logs` de `compose.yml`, y varios scripts que corren directamente en Windows (en este documento, "el equipo").
 - El contenedor abre el archivo una vez al arrancar y lo deja abierto (eso no cambió). Al agregar una línea, la escribe en la posición donde **él cree** que termina el archivo. No se entera de lo que agregó el equipo entretanto. Por eso escribe encima de las líneas del equipo.
@@ -29,7 +29,7 @@ Análisis del 2026-12-17. Explica qué procesos escribían en el log, por qué u
 | Campo `fecha` | Solo en `consulta_completada`, siempre en UTC | `registrar_cierre()` |
 | Fin de línea | El equipo escribe `\r\n` (Python en Windows traduce `\n` en modo texto); el contenedor escribe `\n` | — |
 
-Desde D-10 cambian tres filas: el archivo depende de `RAG_LOG_ARCHIVO` (el contenedor escribe en `logs/rag.jsonl` y el equipo en `logs/rag_local.jsonl`), `configurar_logger()` resuelve la ruta al llamarse y `ts` va en UTC con `Z` en los dos lados (`converter = time.gmtime` en `JsonFormatter`).
+Desde D-10 cambian tres filas: el archivo depende de `RAG_LOG_ARCHIVO` (el contenedor escribe en `logs/rag.jsonl` y cada proceso del equipo en su propio archivo de `logs/local/`), `configurar_logger()` resuelve la ruta al llamarse y abre el archivo recién con la primera línea (`delay=True`), y `ts` va en UTC con `Z` en los dos lados (`converter = time.gmtime` en `JsonFormatter`).
 
 Dos consecuencias prácticas para leer las líneas anteriores al cambio:
 
@@ -46,7 +46,9 @@ Escribe una entrada por cada consulta que le llega por HTTP: interfaz web, `api/
 
 ### 3.2 Scripts que corren en el equipo
 
-Desde D-10, todos los scripts de esta tabla escriben en `logs/rag_local.jsonl` y no tocan `logs/rag.jsonl` (comprobado en la sección 7.1).
+Desde D-10, cada script de esta tabla escribe en su propio archivo de `logs/local/` y no toca `logs/rag.jsonl` (comprobado en las secciones 7.1 y 7.2).
+
+Las 177 líneas de `verificar_riesgos.py` incluyen las 18 de `generar_api_md.py --comprobar`, que ese script corre como subproceso para comprobar una de sus evidencias. Con un archivo por proceso quedan separadas: 159 en el archivo de `verificar_riesgos.py` y 18 en el de `generar_api_md.py`.
 
 Cada script se ejecutó sobre una **copia aislada** de `gate_3/` (sin `.env`, con `logs/` vacío y `RAG_SIMULADO=true`), y se contaron las líneas que dejó en el `logs/rag.jsonl` de la copia. El log real no cambió durante la medición.
 
@@ -172,25 +174,37 @@ Las 7 líneas malformadas de los dos archivos, de la más antigua a la más reci
 
 - `ae70140`: `tests/conftest.py` manda los registros de cada prueba a un archivo temporal. Se midió dos veces: el log real conservó el mismo hash antes y después de `pytest`, y la copia aislada no recibió ninguna línea. Esto cerró la fuente del incidente 6.
 - **D-10**: un archivo por escritor y `ts` en UTC (opciones A y D de la sección 8).
-  - `src/logs.py` lee `RAG_LOG_ARCHIVO`. Vacía o ausente, el log va a `logs/rag_local.jsonl`. `.env.example` la trae vacía.
+  - `src/logs.py` lee `RAG_LOG_ARCHIVO`. Vacía o ausente, cada proceso escribe en su propio archivo, `logs/local/<script>-<fecha UTC>-<pid>.jsonl`. `.env.example` la trae vacía.
+  - Se aplicó en dos pasos. La primera versión mandaba todo el equipo a un solo `logs/rag_local.jsonl`, y dos scripts que corrían a la vez lo compartían. Ese archivo quedó con las líneas de esos días y ya no recibe nada.
   - `compose.yml` la fija en `/app/logs/rag.jsonl` para el servicio `api`. Es un valor fijo, no se toma de `.env`, para que ninguna configuración local lo cambie. El `Dockerfile` la fija igual, para quien levante la imagen sin Compose.
   - `JsonFormatter` escribe `ts` en UTC con `Z` en los dos lados.
-  - Con un solo escritor por archivo dejan de aplicar el incidente 7, el experimento H (que el equipo rote el archivo del contenedor) y el G entre el equipo y el contenedor.
+  - El nombre del script sale de `sys.argv[0]` y la ruta se elige una vez por proceso. El manejador se abre con `delay=True`: un proceso que importa el servicio sin escribir nada no deja un archivo vacío.
+  - Con un solo escritor por archivo dejan de aplicar el incidente 7, el experimento H (que el equipo rote el archivo del contenedor) y el G, tanto entre el equipo y el contenedor como entre dos scripts del equipo.
 
 **Sin corregir**
 
 - El contenedor sigue sin consultar el tamaño real del archivo (sección 4.5). Ya no hace daño, porque nadie más escribe en `rag.jsonl`.
-- Dos scripts del equipo que corran **a la vez** comparten `rag_local.jsonl`. No se observaron líneas cortadas entre procesos del equipo, pero si el archivo rota con los dos escribiendo, pueden perderse líneas (experimento G).
 - Las 7 líneas malformadas siguen en los archivos, y las líneas anteriores a D-10 conservan `ts` en hora local. Quien lea el log debe saltarse las líneas que no son JSON válido.
 
 ### 7.1 Comprobación de D-10
 
 - **Pruebas:** `tests/parciales/test_archivo_log.py` tiene 8 pruebas: ruta por omisión, variable vacía o con espacios, variable con valor, `compose.yml`, `Dockerfile` y `ts` en UTC. Detectan los 6 mutantes probados: volver a `rag.jsonl` por omisión, no recortar espacios, `ts` en hora local, quitar la variable de `compose.yml`, quitarla del `Dockerfile` y que `configurar_logger()` ignore la variable. La suite completa pasa: 117 pruebas.
+Esta comprobación es de la primera versión, con `logs/rag_local.jsonl` compartido por el equipo. La del archivo por proceso está en la sección 7.2.
+
 - **Equipo:** se corrieron `verificar_mitigaciones.py` y `verificar_riesgos.py` sobre el proyecto real. Escribieron 274 líneas en `logs/rag_local.jsonl` (97 + 177, lo mismo que en la copia aislada), todas JSON válido y con `ts` en UTC. `logs/rag.jsonl` no cambió ni un byte (3037 líneas y 814 923 bytes, antes y después).
 - **En vivo con el contenedor:** con la imagen reconstruida (`RAG_LOG_ARCHIVO=/app/logs/rag.jsonl` dentro del contenedor), se repitió la secuencia del incidente 7, intercalando escrituras de los dos lados: `cliente_externo.py`, `verificar_mitigaciones.py` en el equipo, `cliente_externo.py`, `verificar_riesgos.py` en el equipo y `cliente_externo.py`.
   - `logs/rag.jsonl` recibió 54 líneas nuevas, todas del contenedor (LF), JSON válido y con `ts` en UTC: 12 consultas y 12 líneas `consulta_completada`, 18 líneas por corrida del cliente, como antes del cambio.
   - `logs/rag_local.jsonl` recibió las 274 líneas del equipo (97 + 177), todas válidas.
   - En los dos archivos, el hash de los bytes que ya existían antes de la secuencia no cambió: nadie escribió encima de nada.
+
+### 7.2 Comprobación del archivo por proceso
+
+- **Pruebas:** `tests/parciales/test_archivo_log.py` pasó de 8 a 16 pruebas. Las nuevas cubren la ruta por omisión dentro de `logs/local/` con el pid en el nombre, que la ruta no cambie durante el proceso, que otro pid reciba otro archivo, el nombre del script en 5 casos (`python script.py`, `python -m`, `python -c`, sin nombre y con caracteres raros) y que el manejador no cree el archivo antes de la primera línea. Detectan los 5 mutantes probados: quitar el pid del nombre, recalcular la ruta en cada llamada, abrir sin `delay`, escribir fuera de `logs/local/` y dejar `__main__` como nombre con `python -m`. La suite completa pasa (132 pruebas) y deja `logs/local/` vacía.
+- **Experimento G repetido, con la configuración por omisión:** dos procesos escribieron 6000 líneas cada uno a la vez, sin `RAG_LOG_ARCHIVO`, en la copia aislada. Cada uno creó su archivo y lo rotó una vez (dos archivos por proceso). Sobrevivieron las 12 000 líneas, sin índices repetidos ni faltantes, ninguna malformada, y cada archivo tiene líneas de un solo proceso. En el experimento G original se perdieron 507 de 6000.
+- **En vivo, tres a la vez:** con el contenedor arriba, se lanzaron juntos `verificar_mitigaciones.py` y `verificar_riesgos.py` en el equipo y `cliente_externo.py` contra el contenedor. Los tres terminaron bien (el cliente, 12 de 12).
+  - `logs/local/` recibió tres archivos, todos con fin de línea CRLF y JSON válido: `verificar_mitigaciones` 97 líneas, `verificar_riesgos` 159 y `generar_api_md` 18 (el subproceso de `verificar_riesgos`).
+  - `logs/rag.jsonl` recibió 18 líneas, todas del contenedor (LF): las 4 consultas del cliente que llegan al servicio, con sus 4 líneas `consulta_completada`.
+  - El hash de los bytes que `logs/rag.jsonl` tenía antes no cambió, y `logs/rag.jsonl.1` y `logs/rag_local.jsonl` quedaron idénticos byte a byte.
 
 **Correcciones a lo dicho antes**
 
@@ -203,7 +217,7 @@ Las 7 líneas malformadas de los dos archivos, de la más antigua a la más reci
 
 | Opción | Qué resuelve | Costo |
 |---|---|---|
-| **A. Los scripts del equipo escriben en su propio archivo** (`logs/rag_local.jsonl`, según `RAG_LOG_ARCHIVO`; el contenedor sigue en `rag.jsonl`). **Aplicada (D-10).** | Cada archivo tiene un solo escritor: desaparecen las escrituras encima y los problemas de rotación entre los dos lados | Un cambio chico en `src/logs.py`. Las consultas simuladas del equipo dejan de mezclarse con las reales, que además es más claro para leer el log |
+| **A. Los scripts del equipo escriben en su propio archivo** (según `RAG_LOG_ARCHIVO`; el contenedor sigue en `rag.jsonl`). Primero fue un solo `logs/rag_local.jsonl` para todo el equipo; después, un archivo por proceso en `logs/local/`. **Aplicada (D-10).** | Cada archivo tiene un solo escritor: desaparecen las escrituras encima y los problemas de rotación entre los dos lados y entre dos scripts del equipo | Un cambio chico en `src/logs.py`. Las consultas simuladas del equipo dejan de mezclarse con las reales, que además es más claro para leer el log. Cada corrida deja un archivo en `logs/local/`, que hay que vaciar a mano |
 | B. Que el contenedor abra y cierre el archivo en cada escritura (experimento C) | Las escrituras encima | Más lento; dos procesos que rotan siguen pudiendo pisarse (G) |
 | C. Detener `api` antes de correr scripts del equipo | Todo, mientras se cumpla | Depende de acordarse; no hay nada que lo obligue |
 | **D. Escribir `ts` en UTC en los dos lados. Aplicada (D-10).** | Solo la confusión de horas (no el daño) | Mínimo; conviene combinarlo con A |
@@ -225,7 +239,9 @@ def imprimir(tramo):
     print(f"  {desde:>5}-{hasta:<5} {quien:<10} UTC {primera:%m-%d %H:%M:%S} .. {ultima:%m-%d %H:%M:%S}")
 
 
-for nombre in ("logs/rag.jsonl.1", "logs/rag.jsonl", "logs/rag_local.jsonl"):
+archivos = ["logs/rag.jsonl.1", "logs/rag.jsonl", "logs/rag_local.jsonl"]
+archivos += sorted(str(p) for p in pathlib.Path("logs/local").glob("*.jsonl*"))
+for nombre in archivos:
     if not pathlib.Path(nombre).exists():
         continue
     lineas = pathlib.Path(nombre).read_bytes().split(b"\n")[:-1]
@@ -254,7 +270,9 @@ for nombre in ("logs/rag.jsonl.1", "logs/rag.jsonl", "logs/rag_local.jsonl"):
         imprimir(tramo)
 ```
 
-Una línea del contenedor con hora posterior a la de la línea del equipo que viene después indica que el contenedor escribió encima (sección 5). Desde D-10, `logs/rag.jsonl` solo debería recibir tramos `contenedor` y `logs/rag_local.jsonl`, solo tramos `equipo`.
+Una línea del contenedor con hora posterior a la de la línea del equipo que viene después indica que el contenedor escribió encima (sección 5). Desde D-10, `logs/rag.jsonl` solo debería recibir tramos `contenedor`, y cada archivo de `logs/local/`, un solo tramo `equipo`. `logs/rag_local.jsonl` es de la primera versión de D-10 y ya no crece.
+
+Para contar fines de línea conviene Python en modo binario, como este script. En la comprobación de la sección 7.2, `grep -c $'\r$'` en Git Bash contó como CRLF 18 líneas del contenedor que terminaban en LF.
 
 ---
 
@@ -262,5 +280,6 @@ Una línea del contenedor con hora posterior a la de la línea del equipo que vi
 
 - El mecanismo se midió con archivos de prueba y con el manejador real de la API, en este equipo (Windows 11, Docker Desktop). No se probó en Linux ni en macOS, donde el montaje de carpetas funciona distinto.
 - La causa de los incidentes 3 y 4 no se confirmó.
+- El archivo por proceso se probó con dos y tres procesos a la vez, no con más. El nombre lleva el pid, y dos procesos vivos no comparten pid; dos procesos que no corren a la vez sí pueden recibir el mismo pid, pero el nombre también lleva la hora de inicio, con resolución de un segundo, y aunque coincidieran escribirían uno después del otro.
 - La autoría de los tramos del equipo antes de hoy se deduce de las preguntas, que se repiten entre varios scripts, y de la cantidad y la velocidad de las líneas. Solo el incidente 7 tiene autor confirmado.
 - La pérdida de unas 56 líneas en el incidente 7 supone que la corrida real de `verificar_mitigaciones.py` escribió lo mismo que en la copia (97 líneas).

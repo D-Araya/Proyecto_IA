@@ -42,6 +42,7 @@ Variables de entorno leídas por `src/config.py` y `src/servicio_rag.py` (defini
 - `GEMINI_MODEL` (configuración): identificador del modelo Gemini utilizado en generación. Por omisión, `gemini-3.1-flash-lite`.
 - `ENTORNO` (configuración): etiqueta de ambiente reportada por `GET /health`. Por omisión, `desarrollo`.
 - `RAG_SIMULADO` (configuración): `false` (por omisión) exige Gemini real; `true` activa `ModeloSimuladoCitador` y `DeterministicFakeEmbedding` para pruebas locales sin clave ni gasto de tokens.
+- `RAG_LOG_ARCHIVO` (configuración): archivo donde se escribe el registro JSONL. Déjala vacía en `.env`: así, los scripts que corren en tu equipo escriben en `logs/rag_local.jsonl`. `compose.yml` y el `Dockerfile` la fijan en `/app/logs/rag.jsonl` para el contenedor `api`, que así es el único que escribe en `logs/rag.jsonl` (ver `docs/incidentes_log_rag_jsonl.md`).
 
 ---
 
@@ -102,6 +103,8 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/consultar" -Method Post -ContentTy
 ```powershell
 Get-Content logs/rag.jsonl | Select-String consulta_completada | Select-Object -Last 1
 ```
+
+   `logs/rag.jsonl` solo tiene las consultas que atendió el contenedor `api`. Lo que escriben los scripts que corren en tu equipo (`mitigaciones/verificar_mitigaciones.py`, `auditoria/verificar_riesgos.py`, `api/generar_api_md.py` y otros) va a `logs/rag_local.jsonl` (D-10). El campo `ts` está en UTC en los dos archivos.
 
 6. Con los servicios levantados puedes ejecutar las baterías HTTP y End-to-End:
    - `python api/cliente_externo.py` (valida casos válidos, RBAC, Prompt Injection y errores `404`, `405` y `422` bajo molde único).
@@ -165,6 +168,7 @@ El detalle de cada decisión, con su contexto, alternativas descartadas y costo,
 - **Documentación de la API generada y verificada (D-06).** `docs/api.md` se genera ejecutando ejemplos reales contra el servicio mediante `api/generar_api_md.py` y se comprueba automáticamente.
 - **Parámetros RAG y cadena LCEL con Gemini (D-07).** `src/indexar.py` usa `chunk_size=600` (`chunk_overlap=80`) para no partir tablas operativas y `src/servicio_rag.py` recupera `k=4` fragmentos (`gemini-embedding-001`) encadenando `ChatPromptTemplate | modelo` (`gemini-3.1-flash-lite`, `temperature=0`).
 - **RAG + cadena LCEL, sin agente (D-08).** De las 3 técnicas de la rúbrica se usan RAG (indexación en Chroma, recuperación filtrada por rol y respuesta con ese contexto) y la cadena LCEL `PROMPT_TEMPLATE | modelo`. No se usa agente porque toda consulta sigue el mismo camino fijo y dejar que el modelo elija herramientas podría saltarse los filtros de seguridad y sumaría llamadas al LLM.
+- **Un archivo de log por escritor y `ts` en UTC (D-10).** El contenedor `api` es el único que escribe en `logs/rag.jsonl`; los scripts que corren en el equipo escriben en `logs/rag_local.jsonl`. Antes compartían archivo y el contenedor escribía encima de las líneas del equipo (`docs/incidentes_log_rag_jsonl.md`).
 - **Fallas de Gemini con `503` y `trace_id` (D-09).** Si Gemini no responde a tiempo, corta la conexión o rechaza la llamada (al generar o al calcular el embedding de la pregunta), `/consultar` responde `503 servicio_no_disponible`; un fallo propio del servicio responde `500 error_interno`. Los dos traen `trace_id` para buscar la consulta en `logs/rag.jsonl`. Antes, ambos casos terminaban en `502 contrato_incumplido`.
 
 ---

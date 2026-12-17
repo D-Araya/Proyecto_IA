@@ -10,6 +10,8 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
       ENTORNO: ${ENTORNO:-desarrollo}
       RAG_SIMULADO: ${RAG_SIMULADO:-false}
+      # Fijo, no se toma de .env: el servicio es el único que escribe en logs/rag.jsonl.
+      RAG_LOG_ARCHIVO: /app/logs/rag.jsonl
     volumes:
       - ./indice:/app/indice
       - ./logs:/app/logs

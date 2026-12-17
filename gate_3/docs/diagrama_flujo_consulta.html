@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Flujo de una consulta — Cotizador_Admin (Gate 3)</title>
+<!--
+  Fuente del diagrama docs/diagrama_flujo_consulta.png.
+  Regenerar (desde gate_3/):
+    "C:/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --hide-scrollbars
+      --force-device-scale-factor=1.4 --window-size=1700,2010
+      --screenshot=docs/diagrama_flujo_consulta.png docs/diagrama_flujo_consulta.html
+  Cada caja nombra la función real de src/servicio_rag.py o api/ que ejecuta el paso.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1700px; height: 2010px; background: #f8fafc; font-family: "Segoe UI", system-ui, sans-serif; color: #0f172a; position: relative; overflow: hidden; }
+  code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13.5px; }
+  h1 { position: absolute; left: 60px; top: 34px; font-size: 34px; font-weight: 700; letter-spacing: -0.3px; }
+  .sub { position: absolute; left: 60px; top: 84px; font-size: 17px; color: #475569; }
+
+  .caja { position: absolute; background: #fff; border: 2.5px solid #334155; border-radius: 14px; padding: 14px 20px; }
+  .caja h3 { font-size: 19px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; }
+  .caja p, .caja li { font-size: 14.5px; color: #334155; line-height: 1.5; }
+  .caja ul { list-style: none; }
+  .caja li::before { content: "• "; color: #94a3b8; }
+  .ruta { font-size: 13px; color: #64748b; }
+  .num { display: inline-flex; width: 30px; height: 30px; border-radius: 50%; background: #0f172a; color: #fff; font-size: 15px; align-items: center; justify-content: center; flex: none; }
+  .etapa { margin-left: auto; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; font-weight: 600; background: #e2e8f0; color: #334155; border-radius: 6px; padding: 3px 8px; }
+
+  .externo { border-color: #1d4ed8; background: #eff6ff; }
+  .externo .num { background: #1d4ed8; }
+  .interno .num { background: #6d28d9; }
+  .llm { border-color: #d97706; background: #fffbeb; }
+  .llm .num { background: #d97706; }
+  .ok { border-color: #059669; background: #ecfdf5; }
+  .ok .num { background: #059669; }
+  .log { border-color: #475569; background: #f1f5f9; }
+  .salida { border-color: #ea580c; background: #fff7ed; }
+  .error { border-color: #dc2626; background: #fef2f2; }
+  .salida h3 { color: #9a3412; }
+  .error h3 { color: #991b1b; }
+  .ok h3 { color: #065f46; }
+
+  .exigir { display: inline-block; margin-top: 6px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; color: #5b21b6; background: #ede9fe; border: 1px solid #c4b5fd; border-radius: 6px; padding: 2px 8px; }
+  .estado { display: inline-block; margin-top: 8px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; color: #1e293b; background: #e2e8f0; border-radius: 6px; padding: 3px 8px; }
+  .http { font-weight: 700; }
+
+  .marco { position: absolute; border: 2.5px dashed #6d28d9; border-radius: 18px; }
+  .marco-etq { position: absolute; background: #6d28d9; color: #fff; font-size: 14px; font-weight: 600; padding: 5px 14px; border-radius: 8px; }
+
+  .cond { position: absolute; font-size: 13px; font-weight: 600; background: #fff; border: 1.5px solid #cbd5e1; border-radius: 7px; padding: 3px 9px; color: #334155; white-space: nowrap; }
+  svg { position: absolute; left: 0; top: 0; }
+
+  .leyenda { position: absolute; left: 60px; top: 1905px; display: flex; gap: 26px; font-size: 14px; color: #334155; align-items: center; }
+  .leyenda span.m { display: inline-block; width: 18px; height: 18px; border-radius: 5px; border: 2.5px solid; vertical-align: -4px; margin-right: 7px; }
+  .pie { position: absolute; left: 60px; top: 1950px; font-size: 13.5px; color: #64748b; }
+</style>
+</head>
+<body>
+
+<h1>Flujo de una consulta — <span style="color:#1d4ed8">POST /consultar</span></h1>
+<div class="sub">Cotizador_Admin (Gate 3) · columna izquierda: camino feliz · columna derecha: salidas tempranas y errores · cada salida escribe una línea <code>consulta_completada</code></div>
+
+<!-- Flechas -->
+<svg width="1700" height="2010">
+  <defs>
+    <marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="fn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+    <marker id="fr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+  </defs>
+  <g stroke="#334155" stroke-width="2.5" fill="none" marker-end="url(#f)">
+    <line x1="500" y1="232" x2="500" y2="262"/>
+    <line x1="500" y1="402" x2="500" y2="500"/>
+    <line x1="500" y1="636" x2="500" y2="668"/>
+    <line x1="500" y1="756" x2="500" y2="788"/>
+    <line x1="500" y1="950" x2="500" y2="982"/>
+    <line x1="500" y1="1118" x2="500" y2="1150"/>
+    <line x1="500" y1="1312" x2="500" y2="1344"/>
+    <line x1="500" y1="1484" x2="500" y2="1516"/>
+    <line x1="500" y1="1620" x2="500" y2="1718"/>
+  </g>
+  <g stroke="#ea580c" stroke-width="2.5" fill="none" marker-end="url(#fn)">
+    <line x1="960" y1="568" x2="1116" y2="568"/>
+    <line x1="960" y1="1050" x2="1116" y2="1050"/>
+    <line x1="960" y1="1414" x2="1116" y2="1414"/>
+  </g>
+  <g stroke="#dc2626" stroke-width="2.5" fill="none">
+    <line x1="960" y1="900" x2="1050" y2="900"/>
+    <line x1="960" y1="1262" x2="1050" y2="1262"/>
+    <line x1="960" y1="1790" x2="1050" y2="1790"/>
+    <line x1="1050" y1="900" x2="1050" y2="1790"/>
+    <line x1="1050" y1="1200" x2="1116" y2="1200" marker-end="url(#fr)"/>
+    <line x1="960" y1="333" x2="1116" y2="333" marker-end="url(#fr)"/>
+  </g>
+  <!-- línea de log: cada salida apunta a la caja de log -->
+  <g stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#f)">
+    <line x1="960" y1="1568" x2="1116" y2="1568"/>
+  </g>
+</svg>
+
+<!-- 0. Cliente -->
+<div class="caja" style="left:60px; top:140px; width:900px; height:92px;">
+  <h3><span class="num">0</span>Cliente HTTP</h3>
+  <p>Interfaz web <code>:8080</code> o <code>api/cliente_externo.py</code> envían <code>{"pregunta": "...", "rol": "asesor" | "admin"}</code></p>
+</div>
+
+<!-- 1. ConsultaRequest -->
+<div class="caja externo" style="left:60px; top:262px; width:900px; height:140px;">
+  <h3><span class="num">1</span>FastAPI valida la petición con <code style="font-size:17px">ConsultaRequest</code> <span class="ruta">api/esquemas.py</span></h3>
+  <ul>
+    <li><code>extra="forbid"</code> · <code>pregunta</code> de 3 a 500 caracteres · <code>rol</code> solo <code>asesor</code> o <code>admin</code></li>
+    <li>Si pasa, <code>api/main.py</code> llama a <code>responder_consulta()</code> con <code>RAG_SIMULADO</code> según el entorno</li>
+  </ul>
+</div>
+<div class="cond" style="left:978px; top:300px;">JSON inválido</div>
+
+<div class="caja error" style="left:1120px; top:262px; width:520px; height:140px;">
+  <h3><span class="http">422</span> · entrada_invalida</h3>
+  <p>Molde único de <code>api/errores.py</code>: <code>codigo</code>, <code>mensaje</code> y <code>campos</code>, sin repetir el valor recibido (sin PII).</p>
+  <p class="ruta">No llega al servicio: no hay trace_id ni línea consulta_completada.</p>
+</div>
+
+<!-- Marco del servicio -->
+<div class="marco" style="left:36px; top:448px; width:948px; height:1196px;"></div>
+<div class="marco-etq" style="left:60px; top:434px;">responder_consulta() — src/servicio_rag.py · crea trace_id y registra consulta_recibida con huella SHA-256</div>
+
+<!-- 2. Validación de entrada -->
+<div class="caja interno" style="left:60px; top:500px; width:900px; height:136px;">
+  <h3><span class="num">2</span>Validar la pregunta contra inyección <span class="etapa">validacion_entrada</span></h3>
+  <ul>
+    <li><code>validar_pregunta()</code> en <code>src/seguridad.py</code>: normaliza (NFKD, sin tildes) y busca patrones de inyección directa</li>
+    <li>Es la capa 3 de las tres capas de defensa (las otras dos van en el prompt, paso 6)</li>
+  </ul>
+</div>
+<div class="cond" style="left:978px; top:535px;">inyección</div>
+
+<div class="caja salida" style="left:1120px; top:500px; width:520px; height:136px;">
+  <h3><span class="http">200</span> · consulta bloqueada</h3>
+  <p><code>bloqueado: true</code>, respuesta fija <code>RESPUESTA_BLOQUEADA</code>, sin fuentes. No llama al LLM: 0 tokens y <code>costo_usd</code> 0.</p>
+  <span class="estado">consulta_completada · estado=bloqueada</span>
+</div>
+
+<!-- 3. Carga del índice -->
+<div class="caja interno" style="left:60px; top:668px; width:900px; height:88px;">
+  <h3><span class="num">3</span>Cargar el índice Chroma <span class="etapa">carga_indice</span></h3>
+  <p><code>cargar_o_crear_indice()</code>: reutiliza <code>./indice</code> (o <code>indice_simulado/</code>) sin reindexar · embeddings <code>gemini-embedding-001</code></p>
+</div>
+
+<!-- 4. Recuperación -->
+<div class="caja interno" style="left:60px; top:788px; width:900px; height:162px;">
+  <h3><span class="num">4</span>Recuperar fragmentos filtrados por rol <span class="etapa">recuperacion</span></h3>
+  <ul>
+    <li><code>similarity_search(pregunta, k=4, filter={"nivel_acceso": {"$lte": nivel_del_rol}})</code></li>
+    <li>asesor = 1 · admin = 2 · luego <code>filtrar_documentos_por_rol()</code> vuelve a comprobar la metadata (defensa en profundidad)</li>
+  </ul>
+  <span class="exigir">exigir(list[DocumentoContrato], docs, "retriever.invoke")</span>
+</div>
+
+<!-- 5. Filtrado de seguridad -->
+<div class="caja interno" style="left:60px; top:982px; width:900px; height:136px;">
+  <h3><span class="num">5</span>Descartar fragmentos con órdenes inyectadas <span class="etapa">filtrado_seguridad</span></h3>
+  <ul>
+    <li><code>filtrar_documentos_sospechosos()</code>: inyección indirecta escondida en el corpus</li>
+    <li>Cada descarte deja un evento <code>documento_descartado_inyeccion</code> con la huella del fragmento</li>
+  </ul>
+</div>
+<div class="cond" style="left:978px; top:1017px;">sin contexto</div>
+
+<div class="caja salida" style="left:1120px; top:982px; width:520px; height:136px;">
+  <h3><span class="http">200</span> · sin contexto confiable</h3>
+  <p>Respuesta fija <code>RESPUESTA_SIN_CONTEXTO</code>, sin fuentes. No llama al LLM: 0 tokens y <code>costo_usd</code> 0.</p>
+  <span class="estado">consulta_completada · estado=sin_contexto</span>
+</div>
+
+<!-- 6. Generación -->
+<div class="caja llm" style="left:60px; top:1150px; width:900px; height:162px;">
+  <h3><span class="num">6</span>Generar con la cadena LCEL <code style="font-size:17px">PROMPT_TEMPLATE | modelo</code> <span class="etapa">generacion</span></h3>
+  <ul>
+    <li>Capa 1: reglas en el mensaje <i>system</i>, separado de la pregunta · Capa 2: fragmentos dentro de <code>&lt;contexto&gt;</code></li>
+    <li><code>gemini-3.1-flash-lite</code> (temperature 0) o <code>ModeloSimuladoCitador</code> · debe citar <code>[archivo.md]</code></li>
+  </ul>
+  <span class="exigir">exigir(AIMessageContrato, respuesta_ai, "llm.invoke")</span>
+</div>
+
+<div class="caja error" style="left:1120px; top:1132px; width:520px; height:198px;">
+  <h3><span class="http">502</span> · contrato_incumplido</h3>
+  <ul>
+    <li>Falla un <code>exigir()</code> (pasos 4, 6 o 9) → <span class="mono">estado=contrato_incumplido</span></li>
+    <li>Otra excepción, p. ej. Gemini no responde → <span class="mono">estado=error</span>; hoy también termina en 502 al no pasar el contrato del paso 9</li>
+  </ul>
+  <p class="ruta">Al cliente solo le llega <code>codigo</code> y <code>mensaje</code>; el detalle queda en el log.</p>
+</div>
+
+<!-- 7. Fundamentación -->
+<div class="caja interno" style="left:60px; top:1344px; width:900px; height:140px;">
+  <h3><span class="num">7</span>Comprobar que la respuesta esté respaldada</h3>
+  <ul>
+    <li><code>limpiar_salida()</code> quita fugas del prompt · <code>problemas_de_respaldo()</code> en <code>src/fundamentacion.py</code></li>
+    <li>Cada cifra debe estar en los fragmentos y cada <code>[archivo.md]</code> citado debe venir de ellos</li>
+  </ul>
+</div>
+<div class="cond" style="left:978px; top:1381px;">sin respaldo</div>
+
+<div class="caja salida" style="left:1120px; top:1344px; width:520px; height:140px;">
+  <h3><span class="http">200</span> · respuesta reemplazada</h3>
+  <p>Se cambia por <code>RESPUESTA_SIN_CONTEXTO</code> y se vacían las fuentes; queda el evento <code>respuesta_sin_respaldo</code>. Los tokens sí se cobran.</p>
+  <span class="estado">consulta_completada · estado=sin_respaldo</span>
+</div>
+
+<!-- 8. Cierre y log -->
+<div class="caja log" style="left:60px; top:1516px; width:900px; height:104px;">
+  <h3><span class="num" style="background:#475569">8</span>Medir consumo y cerrar el registro</h3>
+  <p><code>extraer_uso_tokens()</code> + <code>calcular_costo_usd()</code> · <code>registrar_cierre()</code> escribe la línea final de la consulta</p>
+  <span class="estado">consulta_completada · estado=respondida</span>
+</div>
+
+<div class="caja log" style="left:1120px; top:1516px; width:520px; height:104px;">
+  <h3>logs/rag.jsonl</h3>
+  <p>Una línea <code>consulta_completada</code> por consulta: fecha, estado, rol, <code>pregunta_hash</code>, <code>tiempos_ms</code>, tokens, <code>costo_usd</code>, <code>n_fuentes</code>.</p>
+</div>
+
+<!-- 9. Respuesta -->
+<div class="caja ok" style="left:60px; top:1718px; width:900px; height:150px;">
+  <h3><span class="num">9</span><span class="http">200</span> · <code style="font-size:17px">ConsultaResponse</code> <span class="ruta">api/main.py</span></h3>
+  <ul>
+    <li><code>trace_id</code>, <code>bloqueado</code>, <code>respuesta</code> con citas, <code>fuentes</code></li>
+    <li><code>tiempos_ms</code> por etapa, <code>tiempo_total_ms</code>, <code>tokens</code> y <code>costo_usd</code></li>
+  </ul>
+  <span class="exigir">exigir(ResultadoRAGContrato, resultado, "servicio_rag.responder_consulta")</span>
+</div>
+
+<div class="leyenda">
+  <div><span class="m" style="border-color:#1d4ed8; background:#eff6ff"></span>contrato HTTP de entrada</div>
+  <div><span class="m" style="border-color:#334155; background:#fff"></span>paso del servicio</div>
+  <div><span class="m" style="border-color:#d97706; background:#fffbeb"></span>llamada al LLM</div>
+  <div><span class="m" style="border-color:#ea580c; background:#fff7ed"></span>salida temprana (200)</div>
+  <div><span class="m" style="border-color:#dc2626; background:#fef2f2"></span>error (4xx/5xx)</div>
+  <div><span class="exigir" style="margin:0">exigir()</span>&nbsp; contrato interno</div>
+  <div><span class="etapa" style="margin:0">etapa</span>&nbsp; clave en tiempos_ms</div>
+</div>
+<div class="pie">Fuente: src/servicio_rag.py (responder_consulta), api/main.py, api/errores.py · el 502 ante un error del LLM se midió con un modelo que lanza una excepción.</div>
+
+</body>
+</html>

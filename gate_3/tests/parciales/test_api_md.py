@@ -104,6 +104,38 @@ def test_condicion_formatea_variables_y_ausencias():
     assert "sin `GEMINI_API_KEY`" in frase
 
 
+def test_condicion_nombra_el_estado_declarado_del_indice():
+    assert "con un indice construido en `indice/`" in g.condicion({"indice_en_disco": True})
+    assert "sin un indice construido en `indice/`" in g.condicion({"indice_en_disco": False})
+
+
+def test_los_ejemplos_de_estado_declaran_el_indice():
+    """indice/ no esta en git: un ejemplo de /health que lo lea del disco cambia entre equipos."""
+    de_estado = [ej for ej in g.EJEMPLOS if ej["ruta"] in ("/health", "/salud")]
+    assert de_estado
+    assert all(isinstance(ej.get("indice_en_disco"), bool) for ej in de_estado)
+
+
+@pytest.mark.parametrize("hay_indice_real", [True, False])
+def test_ejemplo_de_estado_no_depende_del_indice_real(tmp_path, monkeypatch, hay_indice_real):
+    """Simula un equipo que ya indexo y un clon limpio: el ejemplo debe salir igual."""
+    import api.main as modulo_main
+    from fastapi.testclient import TestClient
+
+    indice_real = tmp_path / "indice"
+    if hay_indice_real:
+        indice_real.mkdir()
+        (indice_real / "chroma.sqlite3").write_bytes(b"x")
+    monkeypatch.setattr(modulo_main, "CARPETA_INDICE", indice_real)
+    cliente = TestClient(g.app)
+    for declarado in (True, False):
+        ej = {"metodo": "GET", "ruta": "/health", "indice_en_disco": declarado}
+        estado, cuerpo = g.ejecutar(cliente, ej)
+        assert estado == 200
+        assert cuerpo["indice_listo"] is declarado
+    assert modulo_main.CARPETA_INDICE == indice_real
+
+
 def test_comprobar_falla_si_no_existe_el_archivo(tmp_path, monkeypatch):
     ausente = tmp_path / "no_existe.md"
     monkeypatch.setattr(g, "SALIDA", ausente)

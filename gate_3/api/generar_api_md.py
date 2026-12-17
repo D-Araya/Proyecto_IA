@@ -12,6 +12,8 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
+from unittest import mock
 
 RAIZ_GATE_3 = Path(__file__).resolve().parents[1]
 if str(RAIZ_GATE_3) not in sys.path:
@@ -20,6 +22,7 @@ if str(RAIZ_GATE_3) not in sys.path:
 from fastapi.testclient import TestClient
 
 from api.ejemplos_api import EJEMPLOS
+import api.main as modulo_main
 from api.main import app
 
 SALIDA = RAIZ_GATE_3 / "docs" / "api.md"
@@ -58,6 +61,24 @@ def con_entorno(entorno: dict[str, str | None]):
                 os.environ.pop(nombre, None)
             else:
                 os.environ[nombre] = valor
+
+
+@contextlib.contextmanager
+def con_indice(en_disco: bool | None):
+    """Fija si ``/health`` ve un indice en disco, sin mirar el ``indice/`` real.
+
+    ``indice/`` no esta en git: sin esto, ``indice_listo`` saldria ``true`` en un
+    equipo que ya indexo y ``false`` en un clon limpio, y ``--comprobar`` fallaria
+    en el clon. Con ``None`` no cambia nada.
+    """
+    if en_disco is None:
+        yield
+        return
+    with tempfile.TemporaryDirectory() as carpeta:
+        if en_disco:
+            (Path(carpeta) / "chroma.sqlite3").write_bytes(b"")
+        with mock.patch.object(modulo_main, "CARPETA_INDICE", Path(carpeta)):
+            yield
 
 
 def regla(esquema: dict) -> str:
@@ -109,12 +130,14 @@ def python_de(ej: dict) -> str:
 def condicion(ej: dict) -> str | None:
     """Describe las variables de entorno especiales del ejemplo, si fueron declaradas."""
     entorno = ej.get("entorno", {})
-    if not entorno:
-        return None
     partes = [
         f"sin `{n}`" if v is None else f"con `{n}={v}`"
         for n, v in entorno.items()
     ]
+    if ej.get("indice_en_disco") is not None:
+        partes.append(("con" if ej["indice_en_disco"] else "sin") + " un indice construido en `indice/`")
+    if not partes:
+        return None
     return f"Se obtiene ejecutando el servicio {' y '.join(partes)}."
 
 
@@ -135,7 +158,7 @@ def normalizar_respuesta(cuerpo):
 def ejecutar(cliente: TestClient, ej: dict) -> tuple[int, dict]:
     """Ejecuta un ejemplo contra el cliente FastAPI en memoria bajo entorno controlado."""
     entorno = {**BASE_ENTORNO, **ej.get("entorno", {})}
-    with con_entorno(entorno):
+    with con_entorno(entorno), con_indice(ej.get("indice_en_disco")):
         r = cliente.request(ej["metodo"], ej["ruta"], json=ej.get("json"))
     return r.status_code, normalizar_respuesta(r.json())
 

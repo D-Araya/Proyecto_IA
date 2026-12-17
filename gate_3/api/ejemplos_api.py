@@ -13,12 +13,15 @@ EJEMPLOS = [
         "explicacion": (
             "Verifica que la API esta viva antes de consultar. Aunque `modelo` "
             "reporte `sin clave`, el servicio funciona correctamente cuando "
-            "`RAG_SIMULADO=true`; `indice_listo` confirma que existe un indice "
-            "vectorial en disco."
+            "`RAG_SIMULADO=true`. `indice_listo` dice si existe un indice "
+            "vectorial en `indice/`: es `true` despues de `python src/indexar.py` "
+            "o de la primera consulta real, y `false` en un clon recien instalado."
         ),
         "metodo": "GET",
         "ruta": "/health",
         "entorno": {"RAG_SIMULADO": "true", "GEMINI_API_KEY": None, "GOOGLE_API_KEY": None},
+        # Estado declarado del indice: el ejemplo no depende de lo que haya en el disco.
+        "indice_en_disco": True,
     },
     {
         "id": "E-11",
@@ -31,6 +34,7 @@ EJEMPLOS = [
         "metodo": "GET",
         "ruta": "/salud",
         "entorno": {"RAG_SIMULADO": "true", "GEMINI_API_KEY": None, "GOOGLE_API_KEY": None},
+        "indice_en_disco": True,
     },
     {
         "id": "E-02",

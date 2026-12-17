@@ -40,9 +40,9 @@ Confirma que la API responde y reporta estado del índice y configuración sin s
 
 #### E-01. Estado del servicio en modo simulado sin clave
 
-Verifica que la API esta viva antes de consultar. Aunque `modelo` reporte `sin clave`, el servicio funciona correctamente cuando `RAG_SIMULADO=true`; `indice_listo` confirma que existe un indice vectorial en disco.
+Verifica que la API esta viva antes de consultar. Aunque `modelo` reporte `sin clave`, el servicio funciona correctamente cuando `RAG_SIMULADO=true`. `indice_listo` dice si existe un indice vectorial en `indice/`: es `true` despues de `python src/indexar.py` o de la primera consulta real, y `false` en un clon recien instalado.
 
-*Se obtiene ejecutando el servicio con `RAG_SIMULADO=true` y sin `GEMINI_API_KEY` y sin `GOOGLE_API_KEY`.*
+*Se obtiene ejecutando el servicio con `RAG_SIMULADO=true` y sin `GEMINI_API_KEY` y sin `GOOGLE_API_KEY` y con un indice construido en `indice/`.*
 
 ```bash
 curl -s http://127.0.0.1:8000/health
@@ -99,7 +99,7 @@ Alias de `GET /health` con el nombre que pide la rúbrica (R7); devuelve lo mism
 
 `GET /salud` es un alias de `GET /health` y devuelve exactamente la misma respuesta. `/health` sigue siendo la ruta que usan el `HEALTHCHECK` del `Dockerfile` y `compose.yml`; `/salud` existe para quien sigue la rubrica (R7).
 
-*Se obtiene ejecutando el servicio con `RAG_SIMULADO=true` y sin `GEMINI_API_KEY` y sin `GOOGLE_API_KEY`.*
+*Se obtiene ejecutando el servicio con `RAG_SIMULADO=true` y sin `GEMINI_API_KEY` y sin `GOOGLE_API_KEY` y con un indice construido en `indice/`.*
 
 ```bash
 curl -s http://127.0.0.1:8000/salud

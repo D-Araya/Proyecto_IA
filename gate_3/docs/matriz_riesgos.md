@@ -1,8 +1,8 @@
 # Matriz de riesgos
 
 Fecha: 2026-12-16
-Huella de la matriz: f7907daf98cd
-Riesgos: 9
+Huella de la matriz: 917e1411f111
+Riesgos: 10
 
 | ID | Riesgo | Inherente | Mitigacion | Evidencia | Estado | Residual | Supervision o nota |
 |---|---|---|---|---|---|---|---|
@@ -15,3 +15,4 @@ Riesgos: 9
 | R-05 | El filtro rechaza preguntas legitimas | 6 MEDIO | Reglas de verbo mas calificativo y objeto probadas con preguntas legitimas | ataques:B-01, ataques:B-02 | verificada | 4 MEDIO |  |
 | R-02 | Fuga de las instrucciones internas | 9 ALTO | Filtro de entrada y limpieza de la salida en src/seguridad.py | ataques:A-02 | verificada | 3 BAJO |  |
 | R-08 | Los errores repiten lo que envio el usuario | 6 MEDIO | Errores uniformes en api/errores.py que nombran el campo, no su valor | fuga:F-03, matriz:MP-02, matriz:MP-03, matriz:MP-05 | verificada | 3 BAJO |  |
+| R-10 | Documentacion de API, decisiones o limitaciones desfasada frente al codigo | 9 ALTO | Referencia viva en api/generar_api_md.py y validacion cruzada en auditoria/verificar_decisiones.py | comando:python api/generar_api_md.py --comprobar, comando:python auditoria/verificar_decisiones.py, comando:python auditoria/verificar_readme.py, pruebas:tests/parciales/test_api_md.py, pruebas:tests/parciales/test_decisiones.py | verificada | 3 BAJO |  |

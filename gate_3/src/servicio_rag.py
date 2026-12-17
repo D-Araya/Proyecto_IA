@@ -9,6 +9,7 @@ from typing import Any
 from dotenv import load_dotenv
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage
+from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 try:
@@ -31,8 +32,8 @@ try:
     )
     from .seguridad import (
         PROMPT_SYSTEM,
+        PROMPT_TEMPLATE,
         IntentoDeInyeccionError,
-        construir_mensajes,
         filtrar_documentos_por_rol,
         filtrar_documentos_sospechosos,
         limpiar_salida,
@@ -59,8 +60,8 @@ except ImportError:
     )
     from seguridad import (
         PROMPT_SYSTEM,
+        PROMPT_TEMPLATE,
         IntentoDeInyeccionError,
-        construir_mensajes,
         filtrar_documentos_por_rol,
         filtrar_documentos_sospechosos,
         limpiar_salida,
@@ -155,6 +156,20 @@ def obtener_modelo(simulado: bool = False):
         timeout=30,
         max_retries=0,
     )
+
+
+def construir_cadena_generacion(modelo_activo) -> Runnable:
+    """Compone la cadena LCEL ``PROMPT_TEMPLATE | modelo`` compatible con modelos y dobles."""
+    paso_modelo = (
+        modelo_activo
+        if isinstance(modelo_activo, Runnable)
+        else RunnableLambda(
+            lambda prompt_val: modelo_activo.invoke(
+                prompt_val.to_messages() if hasattr(prompt_val, "to_messages") else prompt_val
+            )
+        )
+    )
+    return PROMPT_TEMPLATE | paso_modelo
 
 
 def _recuperar_con_rol(vectorstore, pregunta: str, rol: str, k: int) -> list[Document]:
@@ -282,13 +297,13 @@ def responder_consulta(
                 "auditoria": auditoria,
             }
 
-        # 6. Capas 1 y 2 + Generación con cita explícita
+        # 6. Capas 1 y 2 + Cadena LCEL de generación con cita explícita
         contexto, fuentes = formatear_contexto(limpios)
-        mensajes = construir_mensajes(pregunta=pregunta, contexto=contexto)
         modelo_activo = modelo or obtener_modelo(simulado=simulado)
+        cadena_generacion = construir_cadena_generacion(modelo_activo)
 
         with medir_etapa(tiempos_ms, "generacion"):
-            respuesta_ai = modelo_activo.invoke(mensajes)
+            respuesta_ai = cadena_generacion.invoke({"contexto": contexto, "pregunta": pregunta})
             exigir(AIMessageContrato, respuesta_ai, "llm.invoke")
 
         contenido_ai = respuesta_ai["content"] if isinstance(respuesta_ai, dict) else respuesta_ai.content

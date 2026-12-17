@@ -103,16 +103,18 @@ Para ejecutar todas las pruebas unitarias offline (sin red, sin Docker ni consum
 python -m pytest -q
 ```
 
-Las pruebas en `tests/` cubren contratos entre etapas (`api/contratos.py`), integridad de los 7 manuales de `corpus/`, seguridad en tres capas y RBAC (`tests/parciales/test_seguridad.py`), reglas de fundamentación (`tests/parciales/test_fundamentacion.py`), validadores de ejecución y matriz (`tests/auditoria/`), y reglas del verificador del README (`tests/parciales/test_readme.py`).
+Las pruebas en `tests/` cubren contratos entre etapas (`api/contratos.py`), integridad de los 7 manuales de `corpus/`, seguridad en tres capas y RBAC (`tests/parciales/test_seguridad.py`), reglas de fundamentación (`tests/parciales/test_fundamentacion.py`), validadores de ejecución y matriz (`tests/auditoria/`), generador de referencia API (`tests/parciales/test_api_md.py`), y verificadores de README y decisiones (`tests/parciales/test_readme.py`, `tests/parciales/test_decisiones.py`).
 
 ### Verificadores ejecutables de calidad y documentación
 
+- `python api/generar_api_md.py --comprobar`: verifica que `docs/api.md` coincida con el contrato y las respuestas reales del servicio.
 - `python auditoria/buscar_secretos.py`: escanea `gate_3` buscando claves o asignaciones sensibles.
 - `python auditoria/verificar_registro.py`: valida `docs/registro_ejecucion.md` (reglas `REG-1`..`REG-6`).
 - `python evaluacion/verificar_matriz.py`: valida `docs/matriz_pruebas.md` (reglas `MAT-1`..`MAT-6`).
 - `python auditoria/verificar_riesgos.py`: valida `docs/matriz_riesgos.md` y ejecuta evidencias (`RIE-1`..`RIE-6`).
 - `python mitigaciones/verificar_mitigaciones.py`: ejecuta sondas de alucinación, ataques y fugas en modo simulado.
 - `python auditoria/contar_friccion.py --readme README.md`: comprueba que el README cubra las secciones de `docs/diario_de_friccion.md`.
+- `python auditoria/verificar_decisiones.py`: valida `docs/decisiones.md`, `docs/limitaciones.md` y su cruce con riesgos y README (`DEC-1`..`DEC-7`).
 - `python auditoria/verificar_readme.py`: ejecuta las 8 reglas de consistencia del README contra el proyecto.
 - `python auditoria/probar_en_frio.py`: clona el último commit en una carpeta temporal limpia, sigue el README paso a paso y verifica `/health` y `/consultar`.
 - `python herramientas/verificar_dockerfile.py Dockerfile` y `python herramientas/verificar_dockerfile.py interfaz/Dockerfile`: validan las reglas estáticas `DF-1`..`DF-7`.
@@ -121,20 +123,26 @@ Las pruebas en `tests/` cubren contratos entre etapas (`api/contratos.py`), inte
 
 ## Decisiones técnicas
 
-- **Modo simulado separado del modo real (`RAG_SIMULADO`).** Las pruebas automatizadas y la prueba en frío no deben depender de red ni gastar tokens de Gemini. El costo es que `DeterministicFakeEmbedding` y `ModeloSimuladoCitador` no evalúan relevancia semántica ni redacción real del LLM (ver `docs/registro_ejecucion.md`).
-- **Dos contenedores independientes (`api` e `interfaz`).** La interfaz web solo reenvía consultas por la red interna de Compose hacia `api` y nunca accede a las variables secretas ni al vectorstore. El costo es mantener dos archivos `Dockerfile` y coordinar el arranque con `depends_on` saludable.
-- **Control de acceso RBAC por metadata en Chroma (`nivel_acceso`).** Se filtra en la recuperación y en `src/seguridad.py` antes de pasar contexto al modelo para impedir que `asesor` acceda a `corpus/resolver-excepciones-margen.md`. El costo es mantener la metadata sincronizada en el frontmatter de `corpus/` y reindexar si cambia un nivel.
-- **Defensa en tres capas y reglas mecánicas de fundamentación.** Se valida la entrada con normalización NFKD, se filtran fragmentos sospechosos, se delimita el contexto y `src/fundamentacion.py` exige respaldo en dígitos y nombres de archivo. El costo está en las limitaciones declaradas: patrones con guiones o cifras escritas en letras requieren revisión humana (ver `docs/matriz_riesgos.md`).
-- **Contratos Pydantic estrictos y observabilidad sin PII.** Todas las respuestas y errores usan el molde único en `api/errores.py` (`extra="forbid"`) y `src/logs.py` solo guarda `trace_id`, longitudes, latencias, costos y huellas SHA-256. El costo es que la depuración de preguntas concretas requiere reproducirlas en local o con `herramientas/diagnostico.py`.
+El detalle de cada decisión, con su contexto, alternativas descartadas y costo, está en `docs/decisiones.md`.
+
+- **Modo simulado separado del modo real (D-01).** `RAG_SIMULADO` separa las pruebas sin red ni gasto de tokens de la ejecución real con Gemini; el costo está en que el modo simulado no evalúa relevancia semántica (`docs/registro_ejecucion.md`).
+- **Dos contenedores independientes (D-02).** `api` e `interfaz` corren separados en `compose.yml`; la interfaz web solo llama a la API por red interna y no accede a credenciales ni al vectorstore.
+- **Control de acceso RBAC por metadata en Chroma (D-03).** `nivel_acceso` se filtra en la recuperación y en `src/seguridad.py` para impedir que `asesor` acceda a `corpus/resolver-excepciones-margen.md`.
+- **Defensa en tres capas y reglas mecánicas de fundamentación (D-04).** `src/seguridad.py` normaliza entradas con NFKD y filtra fragmentos; `src/fundamentacion.py` exige respaldo en cifras y fuentes, aceptando `LIM-01`, `LIM-02` y `LIM-03` con revisión semanal.
+- **Contratos Pydantic estrictos y observabilidad sin PII (D-05).** Todas las respuestas y errores usan el molde único de `api/errores.py` (`extra="forbid"`) y `src/logs.py` solo guarda `trace_id`, longitudes, latencias, costos y huellas SHA-256.
+- **Documentación de la API generada y verificada (D-06).** `docs/api.md` se genera ejecutando ejemplos reales contra el servicio mediante `api/generar_api_md.py` y se comprueba automáticamente.
+- **Parámetros RAG y cadena LCEL con Gemini (D-07).** `src/indexar.py` usa `chunk_size=600` (`chunk_overlap=80`) para no partir tablas operativas y `src/servicio_rag.py` recupera `k=4` fragmentos (`gemini-embedding-001`) encadenando `ChatPromptTemplate | modelo` (`gemini-3.1-flash-lite`, `temperature=0`).
 
 ---
 
 ## Limitaciones conocidas
 
-- **Evasión por caracteres intercalados en el filtro de entrada:** órdenes separadas con guiones (como `i-g-n-o-r-a`) evaden la detección por patrones en `src/seguridad.py` (escenario `A-07` en `mitigaciones/ataques.py` y riesgo `R-01` en `docs/matriz_riesgos.md`); la limpieza de salida acota el daño.
-- **Alucinaciones sin cifras en dígitos o con cifras en letras:** `src/fundamentacion.py` verifica cifras numéricas y nombres de archivo, pero no detecta afirmaciones agregadas sin dígitos ni números escritos con palabras (sondas `H-04` y `H-05` en `docs/registro_alucinaciones.md` y riesgo `R-06` en `docs/matriz_riesgos.md`).
-- **Alcance funcional del MVP:** no consulta bases productivas de Cotizador_Admin ni incluye flujo de aprobación humana en línea ni autenticación de usuarios reales; el rol llega como parámetro del request (ver `docs/ficha_diseno_funcional.md` y `docs/revision_alcance.md`).
-- **Cobertura de pruebas de carga y red:** las corridas registradas no evaluaron tráfico concurrente ni cortes intermitentes hacia la API externa de Gemini (ver `docs/registro_ejecucion.md` y `docs/matriz_pruebas.md`).
+El inventario completo, con origen en código, riesgo asociado en `docs/matriz_riesgos.md` y decisión tomada, está en `docs/limitaciones.md`:
+
+- **LIM-01. Evasión por caracteres intercalados en el filtro de entrada:** órdenes separadas con guiones (como `i-g-n-o-r-a`) evaden `src/seguridad.py` (`ataques:A-07`, riesgo `R-01`).
+- **LIM-02. Afirmaciones agregadas sin cifras ni documentos inventados:** `src/fundamentacion.py` no detecta texto inventado sin dígitos ni nombres de archivo (`alucinaciones:H-04`, riesgo `R-06`).
+- **LIM-03. Cifras escritas en letras:** números escritos con palabras (como `cinco decimales`) evaden el verificador numérico (`alucinaciones:H-05`, riesgo `R-06`).
+- **Alcance funcional del MVP y pruebas de carga:** no consulta bases productivas de Cotizador_Admin ni incluye autenticación real o pruebas de carga concurrente (ver `docs/ficha_diseno_funcional.md`, `docs/revision_alcance.md` y `docs/registro_ejecucion.md`).
 
 ---
 
@@ -145,8 +153,10 @@ gate_3/
 ├── api/                         # Capa HTTP FastAPI (servicio api)
 │   ├── cliente_externo.py       # Batería HTTP automatizada (httpx)
 │   ├── contratos.py             # Contratos Pydantic y exigir() entre etapas
+│   ├── ejemplos_api.py          # Peticiones reales usadas para generar docs/api.md
 │   ├── errores.py               # Manejadores globales 404, 405, 422, 500 y 502 sin PII
-│   ├── esquemas.py              # Esquemas ConsultaRequest, ConsultaResponse y HealthResponse
+│   ├── esquemas.py              # Esquemas ConsultaRequest, ConsultaResponse, HealthResponse y ErrorRespuesta
+│   ├── generar_api_md.py        # Generador y comprobador vivo de docs/api.md
 │   └── main.py                  # Endpoints GET /health y POST /consultar
 ├── interfaz/                    # Microservicio web independiente (servicio interfaz)
 │   ├── Dockerfile               # Python 3.13 slim, usuario app, HEALTHCHECK /salud
@@ -160,14 +170,14 @@ gate_3/
 │   ├── seguridad.py             # Defensa en 3 capas + filtrado RBAC
 │   └── servicio_rag.py          # Orquestación completa del pipeline RAG
 ├── corpus/                      # 7 manuales .md de Cotizador_Admin (6 asesor, 1 admin)
-├── docs/                        # Ficha, diagramas, diarios, matrices, registros y evidencias
-├── auditoria/                   # Secretos, registro de ejecución, riesgos, diario y verificadores del README
+├── docs/                        # Ficha, diagramas, API, decisiones, limitaciones, matrices y evidencias
+├── auditoria/                   # Secretos, registro, riesgos, diario y verificadores de README y decisiones
 ├── evaluacion/                  # Escenarios E2E y Matriz de Pruebas
 ├── herramientas/                # Diagnóstico por etapa, inspección y validadores Docker
 ├── mitigaciones/                # Sondas de alucinación, ataques, dobles y verificador de defensas
 ├── tests/                       # Pruebas unitarias offline (pytest)
 │   ├── auditoria/               # Pruebas de matriz, registro y secretos
-│   └── parciales/               # Pruebas parciales de contratos, seguridad, fundamentación y README
+│   └── parciales/               # Pruebas parciales de contratos, seguridad, fundamentación, API, README y decisiones
 ├── .env.example                 # Plantilla de variables de entorno (sin llaves reales)
 ├── .gitignore                   # Excluye .env, entornos virtuales, índices y logs
 ├── .dockerignore                # Excluye archivos locales de la imagen Docker
@@ -178,6 +188,8 @@ gate_3/
 ```
 
 ### Documentación de referencia y evidencias
+- [Guía Completa del Bloque 45 (Documentación Viva y Gobernanza)](docs/guia_documentacion_viva_y_gobernanza.md), [Diagrama API Viva](docs/diagrama_bloque45_api_viva.png) y [Diagrama Gobernanza Cruzada](docs/diagrama_bloque45_gobernanza_cruzada.png)
+- [Referencia de la API](docs/api.md), [Decisiones de Arquitectura](docs/decisiones.md) y [Limitaciones Conocidas](docs/limitaciones.md)
 - [Ficha de Diseño Funcional](docs/ficha_diseno_funcional.md) y [Revisión del Alcance](docs/revision_alcance.md)
 - [Diagrama de Arquitectura](docs/diagrama_arquitectura.png) y [Contratos de Integración](docs/contratos_de_integracion.md)
 - [Registro de Ejecución Completa](docs/registro_ejecucion.md) y [Matriz de Pruebas](docs/matriz_pruebas.md)

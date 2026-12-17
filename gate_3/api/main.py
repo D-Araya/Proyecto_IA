@@ -15,6 +15,7 @@ try:
     from .esquemas import (
         ConsultaRequest,
         ConsultaResponse,
+        ErrorRespuesta,
         HealthResponse,
         TokensUso,
     )
@@ -24,6 +25,7 @@ except ImportError:
     from esquemas import (
         ConsultaRequest,
         ConsultaResponse,
+        ErrorRespuesta,
         HealthResponse,
         TokensUso,
     )
@@ -43,6 +45,11 @@ app = FastAPI(
 )
 
 registrar(app)
+
+ERRORES_CONSULTA = {
+    422: {"model": ErrorRespuesta, "description": "Entrada invalida."},
+    502: {"model": ErrorRespuesta, "description": "Un componente interno incumplio su contrato."},
+}
 
 
 @app.get(
@@ -67,6 +74,7 @@ def health() -> HealthResponse:
 @app.post(
     "/consultar",
     response_model=ConsultaResponse,
+    responses=ERRORES_CONSULTA,
     tags=["consultas"],
     summary="Consultar instructivos de Cotizador_Admin",
 )

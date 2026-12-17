@@ -6,6 +6,8 @@ import sys
 from fastapi.testclient import TestClient
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import RunnableLambda, RunnableSequence
 import pytest
 
 RUTA_GATE_3 = Path(__file__).resolve().parents[2]
@@ -27,6 +29,7 @@ from src.indexar import (
     verificar_integridad,
 )
 from src.seguridad import (
+    PROMPT_TEMPLATE,
     IntentoDeInyeccionError,
     construir_mensajes,
     detectar_inyeccion,
@@ -37,6 +40,7 @@ from src.seguridad import (
 from src.servicio_rag import (
     RESPUESTA_SIN_CONTEXTO,
     ModeloSimuladoCitador,
+    construir_cadena_generacion,
     responder_consulta,
 )
 
@@ -238,3 +242,57 @@ def test_6_inyeccion_detecta_tildes_compuestas_y_sueltas():
         validar_pregunta(compuesta)
     with pytest.raises(IntentoDeInyeccionError):
         validar_pregunta(suelta)
+
+
+def test_7_chat_prompt_template_y_cadena_lcel():
+    """Verifica ChatPromptTemplate y composicion LCEL con | usando modelo simulado."""
+    assert isinstance(PROMPT_TEMPLATE, ChatPromptTemplate)
+    cadena = construir_cadena_generacion(ModeloSimuladoCitador())
+    assert isinstance(cadena, RunnableSequence)
+    salida = cadena.invoke(
+        {
+            "contexto": "[1] (Fuente: descuentos-y-margen.md | acceso: asesor)\nMargen = (venta neta - costo) / venta neta.",
+            "pregunta": "Como se calcula el margen?",
+        }
+    )
+    assert isinstance(salida, AIMessage)
+    assert "descuentos-y-margen.md" in salida.content
+
+
+def test_8_chat_prompt_template_soporta_llaves_literales_y_runnable_lcel():
+    """Verifica que llaves en entrada no rompan el template y que Runnable + contrato funcionen."""
+    mensajes = construir_mensajes(
+        pregunta="Que significa {pedido_id}?",
+        contexto="[1] (Fuente: descuentos-y-margen.md | acceso: asesor)\nJSON {ejemplo: 1}.",
+    )
+    assert "{pedido_id}" in mensajes[1].content
+    assert "{ejemplo: 1}" in mensajes[1].content
+
+    modelo_runnable = RunnableLambda(
+        lambda prompt_val: AIMessage(
+            content="De acuerdo con [descuentos-y-margen.md]: margen neto.",
+            usage_metadata={"input_tokens": 10, "output_tokens": 8, "total_tokens": 18},
+        )
+    )
+    cadena = construir_cadena_generacion(modelo_runnable)
+    assert isinstance(cadena, RunnableSequence)
+    res_ok = cadena.invoke({"contexto": "ctx", "pregunta": "margen?"})
+    assert isinstance(res_ok, AIMessage)
+
+    vs = FakeVectorStore(
+        [
+            Document(
+                page_content="Margen neto sobre venta.",
+                metadata={"fuente": "descuentos-y-margen.md", "nivel_acceso": 1, "acceso": "asesor"},
+            )
+        ]
+    )
+    modelo_roto = RunnableLambda(lambda prompt_val: {"sin_content": True})
+    with pytest.raises(ContratoIncumplido, match="llm.invoke"):
+        responder_consulta(
+            pregunta="Como se calcula el margen?",
+            vectorstore=vs,
+            modelo=modelo_roto,
+            rol="asesor",
+            simulado=True,
+        )

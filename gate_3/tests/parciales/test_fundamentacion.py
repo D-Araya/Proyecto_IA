@@ -58,4 +58,14 @@ def test_contrato_cada_problema_es_codigo_y_detalle_de_texto():
 
 
 def test_limite_no_ve_una_cifra_escrita_con_letras():
+    """Fija LIM-03 (H-05): cifras escritas con palabras no se detectan."""
     assert codigos("La pantalla muestra cinco decimales.", PLAZO) == []
+
+
+def test_limite_no_ve_una_afirmacion_agregada_sin_cifras():
+    """Fija LIM-02 (H-04): una afirmacion agregada sin cifras ni fuentes no se detecta."""
+    respuesta = (
+        "Un descuento de linea del 10 % deja la partida en $9.000, "
+        "y el envio queda aprobado automaticamente."
+    )
+    assert codigos(respuesta, PLAZO) == []

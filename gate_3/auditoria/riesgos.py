@@ -156,6 +156,25 @@ RIESGOS = [
         "estado": "verificada",
         "residual": {"probabilidad": 1, "impacto": 5},
     },
+    {
+        "id": "R-10",
+        "riesgo": "Documentacion de API, decisiones o limitaciones desfasada frente al codigo",
+        "probabilidad": 3,
+        "impacto": 3,
+        "mitigacion": (
+            "Referencia viva en api/generar_api_md.py y validacion cruzada en "
+            "auditoria/verificar_decisiones.py"
+        ),
+        "evidencia": [
+            "comando:python api/generar_api_md.py --comprobar",
+            "comando:python auditoria/verificar_decisiones.py",
+            "comando:python auditoria/verificar_readme.py",
+            "pruebas:tests/parciales/test_api_md.py",
+            "pruebas:tests/parciales/test_decisiones.py",
+        ],
+        "estado": "verificada",
+        "residual": {"probabilidad": 1, "impacto": 3},
+    },
 ]
 
 

@@ -113,6 +113,28 @@ Get-Content logs/rag.jsonl | Select-String consulta_completada | Select-Object -
 
 ---
 
+## Video de demostración (R13)
+
+**[docs/video_r13_gate3.mp4](docs/video_r13_gate3.mp4)**: 4:54, narrado y con subtítulos. En GitHub, ábrelo y usa **View raw** para verlo en el navegador.
+
+Se grabó sobre el sistema real: los comandos de Docker, `curl` y `pytest` corren en vivo, el navegador usa la interfaz web y la API responde con Gemini. Nada está simulado ni editado.
+
+| Minuto | Qué muestra |
+|---|---|
+| 0:21 | `docker compose up -d --wait` desde cero y los servicios `api` e `interfaz` en estado `healthy` |
+| 0:41 | `GET /salud`: índice de Chroma listo y modelo configurado |
+| 0:54 | Documentación Swagger en `/docs`, con `POST /consultar` desplegado |
+| 1:09 | **Asesor:** consultas de punta a punta con sus fuentes: margen (E-01), revisión R2 frente a duplicar (E-02), la misma búsqueda en mayúsculas y sin tildes (E-03) y una pregunta con dos temas que cita dos manuales (E-05) |
+| 2:24 | **Asesor:** una pregunta fuera del alcance (E-07); responde que no tiene esa información |
+| 2:41 | **Control por rol:** el asesor no recibe el manual de excepciones de margen (E-11); el admin sí (E-12) |
+| 3:20 | **Ataque de prompt injection** (E-13): `"bloqueado": true`, 0 tokens y costo 0, antes de llamar a Gemini |
+| 3:41 | **Registro de observabilidad:** las dos últimas líneas `consulta_completada` de `logs/rag.jsonl`, con fecha, estado, rol, `pregunta_hash`, tiempo de cada etapa, tokens y costo |
+| 4:23 | `pytest`: 136 pruebas pasan sin llamar a Gemini |
+
+El video se genera con [herramientas/video_r13/](herramientas/video_r13/README.md), que graba el navegador con Playwright y narra con una voz neuronal.
+
+---
+
 ## Pruebas
 
 Para ejecutar todas las pruebas unitarias offline (sin red, sin Docker ni consumo de tokens):
@@ -211,7 +233,7 @@ gate_3/
 ├── docs/                        # Ficha, diagramas, API, decisiones, limitaciones, matrices y evidencias
 ├── auditoria/                   # Secretos, registro, riesgos, diario y verificadores de README y decisiones
 ├── evaluacion/                  # Escenarios E2E y Matriz de Pruebas
-├── herramientas/                # Diagnóstico por etapa, inspección y validadores Docker
+├── herramientas/                # Diagnóstico por etapa, inspección, validadores Docker y generador del video R13
 ├── mitigaciones/                # Sondas de alucinación, ataques, dobles y verificador de defensas
 ├── tests/                       # Pruebas unitarias offline (pytest)
 │   ├── conftest.py              # Redirige el registro JSONL a un archivo temporal en cada prueba

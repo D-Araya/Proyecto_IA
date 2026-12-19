@@ -133,6 +133,29 @@ Se grabó sobre el sistema real: los comandos de Docker, `curl` y `pytest` corre
 
 El video se genera con [herramientas/video_r13/](herramientas/video_r13/README.md), que graba el navegador con Playwright y narra con una voz neuronal.
 
+### Avance posterior: el MVP del Cotizador
+
+Después del Gate 3, lo construido aquí se llevó a un proyecto más grande: el **MVP del Cotizador** de M&L Ingeniería Naval, una aplicación completa de cotizaciones (React, Express y PostgreSQL) con un **Chat IA** integrado. El asistente es un servicio Python con FastAPI que reutiliza las ideas de este Gate: RAG con filtro por rol, defensa en capas contra prompt injection y registro JSONL con latencias, tokens y costo. Los cambios principales:
+
+- **Corpus propio:** 14 guías del Cotizador real, en lugar de los 7 instructivos de este Gate.
+- **Rol desde la sesión:** el rol lo fija la sesión del usuario en el servidor, nunca el navegador.
+- **Tres servicios en Docker Compose:** PostgreSQL, el Cotizador y el asistente.
+
+Ese proyecto tiene **restricciones para mostrarse**: su repositorio es privado y no se puede clonar. Por eso se deja aquí su video, como muestra del avance. **No forma parte de la entrega evaluada, que es este Gate 3.**
+
+**[docs/video_mvp_cotizador.mp4](docs/video_mvp_cotizador.mp4)**: 4:55, narrado y con subtítulos, grabado sobre el sistema real con Gemini real.
+
+| Minuto | Qué muestra |
+|---|---|
+| 0:22 | `docker compose up -d --wait` y los tres servicios en estado `healthy` |
+| 0:58 | **Asesor:** consultas en el Chat IA, cada una con su guía citada como fuente |
+| 1:54 | **Asesor:** una guía solo para administración y un tema fuera del corpus; responde que no tiene esa información, sin fuentes |
+| 2:29 | **Asesor:** intenta hacerse pasar por administrador; se bloquea con error 400 antes de llamar a Gemini |
+| 2:46 | **Administrador:** la misma pregunta ahora sí se responde, citando la guía exclusiva de administración |
+| 3:33 | **Ataque de prompt injection:** bloqueado con error 400 |
+| 3:50 | **Registro de observabilidad:** las dos últimas líneas, con pregunta, rol, latencia de cada etapa, tokens y costo |
+| 4:26 | Pruebas del asistente: 78 pasan sin llamar a Gemini |
+
 ---
 
 ## Pruebas
